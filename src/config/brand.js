@@ -2,7 +2,19 @@
 // Keep publicUrl empty ('') until the final production domain is decided,
 // or set VITE_PUBLIC_URL at build time once Vercel assigns a production domain.
 
-const ENV_PUBLIC_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_URL) || '';
+export function normalizePublicHttpsUrl(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'https:') return '';
+    if (!u.hostname || /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i.test(u.hostname)) return '';
+    return u.origin + (u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, ''));
+  } catch {
+    return '';
+  }
+}
+
+const ENV_PUBLIC_URL = normalizePublicHttpsUrl((typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_URL) || '');
 
 export const BRAND = {
   name: 'ScrollBack',

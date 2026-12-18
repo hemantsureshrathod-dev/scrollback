@@ -3,6 +3,7 @@ import { demoYear } from '../src/demo.js';
 import { derive, storyFor, slides } from '../src/slides.js';
 import { tDict } from '../src/i18n/strings.js';
 import { detectShareSupport, isPublicShareOrigin } from '../src/share.js';
+import { normalizePublicHttpsUrl } from '../src/config/brand.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -50,6 +51,12 @@ test('3. Native share feature detection & public URL guard never expose localhos
   assert.equal(isPublicShareOrigin('http://127.0.0.1:5185/'), false);
   assert.equal(isPublicShareOrigin('https://[::1]:5185/'), false);
   assert.equal(isPublicShareOrigin('https://scrollback.example/'), true);
+
+  assert.equal(normalizePublicHttpsUrl(''), '');
+  assert.equal(normalizePublicHttpsUrl('http://scrollback.example/'), '');
+  assert.equal(normalizePublicHttpsUrl('https://localhost:5180/'), '');
+  assert.equal(normalizePublicHttpsUrl('javascript:alert(1)'), '');
+  assert.equal(normalizePublicHttpsUrl('https://scrollback.example/'), 'https://scrollback.example');
 
   const unsupported = detectShareSupport({}, { isSecureContext: false });
   assert.equal(unsupported.canSharePng, false);
