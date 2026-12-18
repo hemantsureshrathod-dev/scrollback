@@ -1,6 +1,7 @@
 // The story player: plays a list of cards for one person's data D.
 // play() returns a stop() that removes every listener and timer it added.
 import { fmt, dotUnit, ringUnit } from './slides.js';
+import { computeClockGeometry, computeRidgeGeometry, safeNum, safeRadius } from './svgGeom.js';
 import { track } from './analytics.js';
 import { BRAND, watermarkLabel } from './config/brand.js';
 import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
@@ -124,6 +125,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     // every like as one dot; reels in the accent
     dots(cv, root) {
       const { W, H, ctx } = canvas2d(cv);
+      if (!Number.isFinite(W) || !Number.isFinite(H) || W < 8 || H < 8) return;
       const unit = dotUnit(D.totals.likes);
       const N = Math.max(1, Math.round(D.totals.likes / unit)), reels = Math.round(D.totals.reelsLiked / unit);
       const cell = Math.sqrt((W * H) / N);
@@ -145,41 +147,47 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
 
     // 24-hour Swiss chronometer: concentric dial, late-night band, sweeping hand
     clock(svg) {
-      const W = svg.clientWidth, H = svg.clientHeight;
-      const cx = W / 2, cy = H / 2, R = Math.max(10, Math.min(W, H) / 2 - 26), r0 = R * 0.36;
-      const max = Math.max(1, ...D.hourly.map((h) => h.all));
+      const g = computeClockGeometry(svg.clientWidth, svg.clientHeight);
+      if (!g.valid) return;
+      const { cx, cy, R, r0, innerR, midR, nightR, labelR } = g;
+      const max = Math.max(1, ...D.hourly.map((h) => safeNum(h.all, 0)));
       const a = (h) => (h / 24) * Math.PI * 2 - Math.PI / 2;
       const bw = ((Math.PI * 2) / 24) * 0.56;
-      const pt = (rr, aa) => `${(cx + rr * Math.cos(aa)).toFixed(1)},${(cy + rr * Math.sin(aa)).toFixed(1)}`;
+      const pt = (rr, aa) => `${(cx + safeRadius(rr) * Math.cos(aa)).toFixed(1)},${(cy + safeRadius(rr) * Math.sin(aa)).toFixed(1)}`;
       const wedge = (h, len) => {
-        const a0 = a(h) - bw / 2, a1 = a(h) + bw / 2, r1 = r0 + len;
+        const safeLen = Math.max(2, safeNum(len, 2));
+        const a0 = a(h) - bw / 2, a1 = a(h) + bw / 2, r1 = safeRadius(r0 + safeLen);
         return `M${pt(r0, a0)} L${pt(r1, a0)} A${r1},${r1} 0 0 1 ${pt(r1, a1)} L${pt(r0, a1)} A${r0},${r0} 0 0 0 ${pt(r0, a0)}Z`;
       };
       // late-night arc (10 PM -> 4 AM)
       const nightStroke = css(svg, '--ed-night') || '#B7A1FF';
       const n0 = a(22), n1 = a(28);
-      const nightArc = `M${pt(R + 4, n0)} A${R + 4},${R + 4} 0 0 1 ${pt(R + 4, n1)}`;
-      const pk = D.peakHour, peakDeg = (pk / 24) * 360;
+      const nightArc = `M${pt(nightR, n0)} A${nightR},${nightR} 0 0 1 ${pt(nightR, n1)}`;
+      const pk = D.peakHour || 0, peakDeg = (pk / 24) * 360;
       const ticks = Array.from({ length: 24 }, (_, h) => {
         const aa = a(h);
         return `<line x1="${(cx + (R - 3) * Math.cos(aa)).toFixed(1)}" y1="${(cy + (R - 3) * Math.sin(aa)).toFixed(1)}" x2="${(cx + R * Math.cos(aa)).toFixed(1)}" y2="${(cy + R * Math.sin(aa)).toFixed(1)}" stroke="currentColor" stroke-opacity="${h % 6 === 0 ? 0.5 : 0.2}" stroke-width="${h % 6 === 0 ? 1.5 : 1}"/>`;
       }).join('');
       const labels = [0, 6, 12, 18].map((h) => {
-        const x = cx + (R + 16) * Math.cos(a(h)), y = cy + (R + 16) * Math.sin(a(h));
+        const x = cx + labelR * Math.cos(a(h)), y = cy + labelR * Math.sin(a(h));
         return `<text x="${x}" y="${y}" font-size="12" font-weight="700" fill="currentColor" opacity=".82" text-anchor="middle" dominant-baseline="middle">${['12A', '6A', '12P', '6P'][h / 6]}</text>`;
       }).join('');
+      const spokeMax = Math.max(4, R - r0 - 4);
       svg.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".14"/>
-        <circle cx="${cx}" cy="${cy}" r="${(r0 + R) / 2}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-dasharray="3 4"/>
+        <circle cx="${cx}" cy="${cy}" r="${safeRadius(R)}" fill="none" stroke="currentColor" stroke-opacity=".14"/>
+        <circle cx="${cx}" cy="${cy}" r="${midR}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-dasharray="3 4"/>
         <path d="${nightArc}" fill="none" stroke="${nightStroke}" stroke-width="3" stroke-linecap="round" opacity=".75"/>
         ${ticks}
-        ${D.hourly.map((h) => `<path d="${wedge(h.h, Math.max(4, ((R - r0 - 4) * h.all) / max))}" fill="${h.h === pk ? 'var(--ac)' : 'currentColor'}" fill-opacity="${h.h === pk ? 1 : 0.22 + 0.55 * (h.all / max)}" style="transform-origin:${cx}px ${cy}px" data-spoke="${h.h}"/>`).join('')}
+        ${D.hourly.map((h) => {
+          const val = Math.max(0, safeNum(h.all, 0));
+          return `<path d="${wedge(h.h, Math.max(4, (spokeMax * val) / max))}" fill="${h.h === pk ? 'var(--ac)' : 'currentColor'}" fill-opacity="${h.h === pk ? 1 : 0.22 + 0.55 * (val / max)}" style="transform-origin:${cx}px ${cy}px" data-spoke="${h.h}"/>`;
+        }).join('')}
         ${labels}
         <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - R + 4}" stroke="var(--ac)" stroke-width="2.5" stroke-linecap="round" style="transform-origin:${cx}px ${cy}px;transform:rotate(${peakDeg}deg)" data-hand/>
-        <circle cx="${cx}" cy="${cy}" r="${r0 - 6}" fill="var(--bg)" stroke="currentColor" stroke-opacity=".14"/>
+        <circle cx="${cx}" cy="${cy}" r="${innerR}" fill="var(--bg)" stroke="currentColor" stroke-opacity=".14"/>
         <circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--ac)"/>
         <text x="${cx}" y="${cy - 14}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".78">PEAK ${pk > 12 ? pk - 12 : pk || 12}${pk >= 12 ? 'PM' : 'AM'}</text>
-        <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ac)">${fmt(D.hourly[pk].all)}</text>`;
+        <text x="${cx}" y="${cy + 18}" text-anchor="middle" font-size="16" font-weight="800" fill="var(--ac)">${fmt(D.hourly[pk]?.all || 0)}</text>`;
       if (reduced) return;
       const T = 2100;
       svg.querySelector('[data-hand]').animate([{ transform: `rotate(${peakDeg - 352.5}deg)` }, { transform: `rotate(${peakDeg}deg)` }], { duration: T, delay: B + 300, easing: 'cubic-bezier(.4,.05,.3,1)', fill: 'both' });
@@ -193,8 +201,11 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
 
     // zero-baseline monthly editorial timeline giving every month a clear marker
     ridge(svg) {
-      const W = svg.clientWidth, H = svg.clientHeight;
+      const g = computeRidgeGeometry(svg.clientWidth, svg.clientHeight);
+      if (!g.valid) return;
+      const { W, H } = g;
       const m = D.monthly, n = m.length;
+      if (!n) return;
       const pad = { l: 8, r: 8, t: 36, b: 26 };
       const max = Math.max(1, ...m.map((x) => x.all));
       const X = (k) => (n <= 1 ? W / 2 : pad.l + (k * (W - pad.l - pad.r)) / (n - 1));
@@ -231,7 +242,9 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
 
     // reels as energetic directional frame stacks: received vs sent
     reels(svg) {
-      const W = svg.clientWidth, H = svg.clientHeight;
+      const g = computeRidgeGeometry(svg.clientWidth, svg.clientHeight);
+      if (!g.valid) return;
+      const { W, H } = g;
       const per = [1, 2, 5, 10, 25, 50, 100, 250, 500].find((u) => Math.max(D.totals.reelsReceived, D.totals.reelsSent) / u <= 110) || 1000;
       const a = Math.ceil(D.totals.reelsReceived / per), b = Math.ceil(D.totals.reelsSent / per);
       const cols = Math.ceil(Math.max(a, b) / Math.max(1, Math.floor((H - 34) / 16)));

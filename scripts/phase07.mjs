@@ -5,6 +5,7 @@ import { ANALYSIS_MODES, resolveAnalysisMode } from '../src/ingest/extract.js';
 import { demoYear } from '../src/demo.js';
 import { derive } from '../src/slides.js';
 import { redactData } from '../src/privacy/redact.js';
+import { computeClockGeometry, computeRidgeGeometry, safeNum, safeRadius } from '../src/svgGeom.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -94,6 +95,37 @@ test('5. Content Only default & Safe to Share redaction remain intact', () => {
   assert.equal(safe.profile.name, 'You');
   assert.equal(safe.profile.username, 'private');
   assert.ok(!JSON.stringify(safe.letter).includes(fullDemo.chats?.[0]?.name || 'Maya'));
+});
+
+test('6. SVG geometry helpers reject negative, zero, NaN, and Infinity radii across mobile & tiny containers', () => {
+  for (const bad of [-2.4, -100, -0.0001, 0, NaN, Infinity, -Infinity, undefined, null]) {
+    const r = safeRadius(bad);
+    assert.ok(Number.isFinite(r) && r >= 0, `Expected non-negative finite radius for ${bad}, got ${r}`);
+  }
+  assert.equal(safeNum(NaN, 5), 5);
+  assert.equal(safeNum(Infinity, 5), 5);
+
+  // Test 0x0, tiny 36x36, 72x72, and mobile 320/360/390/430 stage clock boxes
+  for (const [w, h, expectValid] of [
+    [0, 0, false],
+    [-10, 100, false],
+    [NaN, Infinity, false],
+    [39, 39, false],
+    [72, 72, true],
+    [300, 260, true],   // ~360px Galaxy A55 Peak Hour SVG box
+    [270, 240, true],   // ~320px compact mobile Peak Hour SVG box
+    [370, 320, true],   // ~430px mobile Peak Hour SVG box
+  ]) {
+    const g = computeClockGeometry(w, h);
+    assert.equal(g.valid, expectValid);
+    for (const k of ['cx', 'cy', 'R', 'r0', 'innerR', 'midR', 'nightR', 'labelR']) {
+      assert.ok(Number.isFinite(g[k]) && g[k] >= 0, `Invalid clock geometry ${k}=${g[k]} at ${w}x${h}`);
+    }
+    assert.ok(g.innerR >= 4, `Expected innerR >= 4 (old r0 - 6 bug), got ${g.innerR}`);
+
+    const rg = computeRidgeGeometry(w, h);
+    assert.ok(Number.isFinite(rg.W) && rg.W >= 32 && Number.isFinite(rg.H) && rg.H >= 32);
+  }
 });
 
 console.log(`\nAll ${passed} Phase 07 verification suites passed.`);

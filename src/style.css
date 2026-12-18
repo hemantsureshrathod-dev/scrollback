@@ -9,7 +9,7 @@
   --soft: color-mix(in srgb, var(--fg) 72%, transparent);
   --pad: 7cqw;
   --padTop: calc(max(12px, env(safe-area-inset-top)) + 64px);
-  --padBot: calc(max(20px, env(safe-area-inset-bottom)) + 6cqw);
+  --padBot: calc(max(24px, env(safe-area-inset-bottom)) + 6cqw);
   color-scheme: dark;
 }
 
@@ -617,14 +617,15 @@ body.dragging .dropveil { opacity: 1; }
   .sb-btn.lg { min-height: 48px; padding: 0 22px; font-size: 15px; width: 100%; }
   .hero-cta, .final-act, .drop-actions, .guide-links { width: 100%; }
 }
-@media (max-width: 400px) {
+@media (max-width: 430px) {
   .sb-nav-in { gap: 10px; padding: 12px 14px; }
   .wordmark { font-size: 17px; gap: 7px; }
   .lang-pill { padding: 0 10px; font-size: 11px; }
-  .tool { width: 34px; height: 34px; }
-  .pause { width: 34px; height: 34px; }
-  .pause::before { left: 12px; top: 11px; }
-  .pause::after { left: 19px; top: 11px; }
+  .chap { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+  .tools { gap: 2px; }
+  .tool, .pause { min-width: 40px; min-height: 40px; width: 40px; height: 40px; }
+  .stage[data-demo] #close { padding: 0 10px 0 8px; }
+  .stage[data-demo] .tool-label { font-size: 11px; }
 }
 
 /* ---------- Minimal Creator-Led Footer & Licenses Modal ---------- */
@@ -861,12 +862,12 @@ body.dragging .dropveil { opacity: 1; }
 .k { font: 700 clamp(11px, 3.2cqw, 14px)/1.2 var(--text); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
 .k.serif-k { font-family: var(--serif); font-style: italic; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: clamp(15px, 4.4cqw, 20px); }
 .serif-ac { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 1.08em; }
-.h { font: 800 clamp(30px, 10.6cqw, 56px)/0.94 var(--disp); font-stretch: 92%; letter-spacing: -0.035em; }
+.h { font: 800 clamp(30px, 10.6cqw, 56px)/0.94 var(--disp); font-stretch: 92%; letter-spacing: -0.035em; overflow-wrap: break-word; }
 .h.wide { font-stretch: 100%; font-weight: 800; letter-spacing: -0.03em; }
 .h.tall { font-stretch: 76%; font-weight: 800; font-size: clamp(44px, 18cqw, 102px); line-height: 0.88; letter-spacing: -0.025em; }
-.num { font: 700 clamp(62px, 29cqw, 168px)/0.84 var(--stat); letter-spacing: -0.055em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.num.mid { font-size: clamp(44px, 20cqw, 114px); }
-.p { font: 500 clamp(14.5px, 4.1cqw, 17.5px)/1.44 var(--text); max-width: 34ch; text-wrap: pretty; }
+.num { font: 700 clamp(50px, 25cqw, 152px)/0.84 var(--stat); letter-spacing: -0.055em; font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; }
+.num.mid { font-size: clamp(38px, 18cqw, 104px); }
+.p { font: 500 clamp(14.5px, 4.1cqw, 17.5px)/1.44 var(--text); max-width: 34ch; text-wrap: pretty; overflow-wrap: break-word; }
 .p b { font-weight: 700; }
 .h, .slide h2 { text-wrap: balance; }
 .mark { background: var(--ac); color: var(--on); padding: 0 0.2em; border-radius: 0.16em; box-decoration-break: clone; -webkit-box-decoration-break: clone; white-space: nowrap; }
@@ -886,7 +887,7 @@ body.dragging .dropveil { opacity: 1; }
 
 /* Phase 03 Card Headers & Editorial Elements */
 .card-rule, .arch-head {
-  display: flex; justify-content: space-between; align-items: center; gap: 2cqw;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 2cqw;
   padding-bottom: 2cqw; border-bottom: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
   font: 700 clamp(10px, 2.8cqw, 12px)/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--soft);
@@ -918,7 +919,8 @@ body.dragging .dropveil { opacity: 1; }
 .cover-wall .tile:nth-child(3n+1) { background: var(--sb-lavender); color: var(--sb-midnight); border-color: transparent; }
 
 /* Clock & Likes split */
-.clock-head { display: flex; justify-content: space-between; align-items: baseline; gap: 3cqw; }
+.clock-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.5cqw 3cqw; }
+.clock-head .num.mid { font-size: clamp(36px, 16.5cqw, 92px); line-height: 0.88; }
 .clock-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqw; padding-top: 2.4cqw; border-top: 1px solid rgba(245, 241, 232, 0.2); }
 .clock-foot div { display: grid; gap: 0.4cqw; }
 .clock-foot b { font: 800 clamp(20px, 7cqw, 36px)/1 var(--disp); color: var(--sb-lime); }
