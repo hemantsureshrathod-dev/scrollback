@@ -9,6 +9,8 @@
 
 import { persona } from './persona.js';
 import { textingAge } from './textage.js';
+import { computeAwards } from './awards.js';
+import { composeLetter } from './letter.js';
 import { BRAND, watermarkLabel } from './config/brand.js';
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,6 +36,7 @@ export function derive(raw) {
   const bal = (x) => Math.min(x.sent, x.received) / Math.max(1, Math.max(x.sent, x.received));
   D.topIsMostEven = !!D.top && D.threads.length > 2 && D.threads.every((x) => bal(x) <= bal(D.top));
   D.reelThread = [...D.threads].sort((a, b) => b.reels - a.reels)[0];
+  D.reelPartner = D.reelPartner || (D.reelThread && D.reelThread.reels >= 10 ? { name: D.reelThread.name, group: D.reelThread.group, total: D.reelThread.reels, sent: null, received: null } : null);
   D.replyChat = D.threads.find((x) => !x.group && x.nReplyMe >= 10 && x.nReplyThem >= 10) || null;
   D.peakMonth = D.monthly.reduce((a, b) => (b.all > a.all ? b : a), D.monthly[0] || { m: 'Jan', all: 0 });
   const sm = D.storyMonths.indexOf(Math.max(...D.storyMonths));
@@ -53,6 +56,8 @@ export function derive(raw) {
   D.textAge = textingAge(D);
   D.traits = D.archetype.traits;
   D.searchCard = D.searchesClean.length >= 3;
+  D.awards = computeAwards(D);
+  D.letter = composeLetter(D);
   return D;
 }
 
@@ -342,14 +347,40 @@ export const slides = [
     },
   },
 
+  // ---------------- Midnight Person ----------------
+  {
+    id: 'midnight', ch: 'The inbox', theme: 't-midnight', dur: 9,
+    needs: (D) => !!D.midnightPerson && D.midnightPerson.count >= 15,
+    html: (D) => {
+      const M = D.midnightPerson;
+      const len = [...M.name.trim()].length;
+      return `
+      <div class="card-rule" data-a><span>MIDNIGHT PERSON</span><span>00:00 — 04:00</span></div>
+      <div class="mid-stage" data-a>
+        <div class="mid-moon" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(183,161,255,0.28)" stroke-width="1.5" stroke-dasharray="4 5"/><path d="M72 24a34 34 0 1 0 22 58A28 28 0 0 1 72 24z" fill="#B7A1FF"/><circle cx="88" cy="36" r="4" fill="#D7F568"/><circle cx="32" cy="34" r="2.5" fill="#F5F1E8"/><circle cx="94" cy="76" r="2" fill="#D7F568"/></svg>
+        </div>
+        <div class="mid-tick"><span>00</span><i></i><span>02</span><i></i><span>04 AM</span></div>
+      </div>
+      <h2 class="h">${reveal('After midnight,')}${reveal('<em class="serif-ac">it was you.</em>')}</h2>
+      <div class="person${len > 26 ? ' xlong' : len > 13 ? ' long' : ''}" data-fit>${stretch(esc(M.name.trim()))}</div>
+      <div class="mid-num ac" data-a>${count(M.count)}<small>late-night messages</small></div>
+      <div class="split slim" data-a>
+        <div class="a" style="flex:${Math.max(1, M.sent)}" data-grow><small>Sent by you</small><strong>${fmt(M.sent)}</strong></div>
+        <div class="b" style="flex:${Math.max(1, M.received)}" data-grow><small>Received</small><strong>${fmt(M.received)}</strong></div>
+      </div>
+      <p class="p" data-a>${M.months >= 2 ? `Active across ${M.months} months between midnight and 4 AM.` : 'Recorded in direct messages between midnight and 4 AM.'}</p>`;
+    },
+  },
+
   // ---------------- 12. Editorial Magazine Spread (Timing) ----------------
   {
-    id: 'timing', ch: 'The inbox', theme: 't-cobalt', dur: 9,
+    id: 'timing', ch: 'The inbox', theme: 't-mint', dur: 9,
     needs: (D) => !!D.replyChat,
     html: (D) => {
       const c = D.replyChat, who = esc(c.name.trim().split(/\s+/)[0]);
       const same = took(c.replyMe) === took(c.replyThem);
-      const st = D.starts?.all >= 20 ? D.starts : null, sk = D.streak?.days >= 3 ? D.streak : null, fun = D.funniest;
+      const st = D.starts?.all >= 20 ? D.starts : null, sk = D.streak?.days >= 3 && D.streak.days < 5 ? D.streak : null, fun = D.funniest;
       const every = fun && Math.round(fun.total / fun.laughs);
       const rows = [
         st && [`${pct(st.mine / st.all)}`, `conversations started by you (${GAP_H}h+ gap)`],
@@ -363,6 +394,142 @@ export const slides = [
       <div class="grow"></div>
       ${rows.length ? `<div class="ledger tm" data-a>${rows.map(([n, l]) => `<div><span class="num mid">${n}</span><span class="lbl">${l}</span></div>`).join('')}</div>` : ''}
       <div class="grow"></div>`;
+    },
+  },
+
+  // ---------------- The Unbroken Streak ----------------
+  {
+    id: 'streak', ch: 'The inbox', theme: 't-yolk', dur: 8,
+    needs: (D) => !!D.streak && D.streak.days >= 5,
+    html: (D) => {
+      const S = D.streak;
+      const span = S.startDate && S.endDate ? `${isoDay(S.startDate)} — ${isoDay(S.endDate)}` : 'CONSECUTIVE CALENDAR DAYS';
+      const pips = Math.min(28, S.days);
+      const totalRun = (S.sent || 0) + (S.received || 0);
+      return `
+      <div class="card-rule" data-a><span>THE UNBROKEN STREAK</span><span>${span}</span></div>
+      <h2 class="h">${reveal('Not a day')}${reveal('<em class="serif-ac">went by.</em>')}</h2>
+      <div class="streak-hero" data-a>
+        <div class="num">${count(S.days)}</div>
+        <span class="streak-unit">consecutive days with <b class="mark wrap">${esc(S.name)}</b></span>
+      </div>
+      <div class="streak-grid" data-a aria-hidden="true">${Array.from({ length: pips }, (_, i) => `<i data-pop style="animation-delay:${i * 18}ms"></i>`).join('')}</div>
+      ${totalRun > 0 ? `<div class="ticket" data-a><span>${S.group ? 'Group run' : 'Run volume'}</span><b>${fmt(S.sent)} sent · ${fmt(S.received)} received</b></div>` : '<div class="grow"></div>'}
+      <p class="p" data-a>Counted by calendar day in your timezone with at least one message each day.</p>`;
+    },
+  },
+
+  // ---------------- Conversation Went Quiet ----------------
+  {
+    id: 'quiet', ch: 'The inbox', theme: 't-paper', dur: 9,
+    needs: (D) => !!D.wentQuiet && D.wentQuiet.earlier >= 40 && D.wentQuiet.quietDays >= 60,
+    html: (D) => {
+      const Q = D.wentQuiet;
+      const len = [...Q.name.trim()].length;
+      const bars = [86, 100, 74, 58, 42, 22, 8, 8, 8];
+      return `
+      <div class="card-rule" data-a><span>CONVERSATION THAT WENT QUIET</span><span>ARCHIVAL TIMELINE</span></div>
+      <h2 class="h">${reveal('From conversations')}${reveal('<em class="serif-ac">to memories.</em>')}</h2>
+      <div class="person${len > 26 ? ' xlong' : len > 13 ? ' long' : ''}" data-fit>${stretch(esc(Q.name.trim()))}</div>
+      <div class="quiet-wave grow" data-a aria-hidden="true">
+        <div class="quiet-bars">${bars.map((h, i) => `<i class="${i >= 6 ? 'fade' : ''}" data-rise style="height:${h}%"></i>`).join('')}</div>
+        <div class="quiet-axis"><span>EARLIER · ${fmt(Q.earlier)} MSGS</span><span>LAST RECORDED · ${isoDay(Q.lastDate).toUpperCase()}</span></div>
+      </div>
+      <div class="ledger tm" data-a>
+        <div><span class="num mid">${count(Q.earlier)}</span><span class="lbl">messages before ${isoDay(Q.lastDate)}</span></div>
+        <div><span class="num mid">${count(Q.quietDays)}</span><span class="lbl">subsequent quiet days in recorded ${D.year}</span></div>
+      </div>
+      <p class="p" data-a><span class="soft">Reflects recorded export activity through year cutoff.</span></p>`;
+    },
+  },
+
+  // ---------------- Unexpected Connection ----------------
+  {
+    id: 'unexpected', ch: 'The inbox', theme: 't-blush', dur: 8,
+    needs: (D) => !!D.unexpected && D.unexpected.later >= 60,
+    html: (D) => {
+      const U = D.unexpected;
+      const len = [...U.name.trim()].length;
+      const earlierLbl = U.earlier === 0 ? 'Quiet early' : `${fmt(U.earlier)} early`;
+      return `
+      <div class="card-rule" data-a><span>UNEXPECTED CONNECTION</span><span>YEAR-HALF SHIFT</span></div>
+      <h2 class="h">${reveal('Plot twist')}${reveal('<em class="serif-ac">of the year.</em>')}</h2>
+      <div class="person${len > 26 ? ' xlong' : len > 13 ? ' long' : ''}" data-fit>${stretch(esc(U.name.trim()))}</div>
+      <div class="unexp-cmp" data-a>
+        <div class="unexp-box muted"><small>FIRST HALF</small><strong>${earlierLbl}</strong></div>
+        <span class="unexp-arr" aria-hidden="true">→</span>
+        <div class="unexp-box hot"><small>SECOND HALF</small><strong>${count(U.later)}</strong><span>messages</span></div>
+      </div>
+      <div class="grow"></div>
+      <p class="p" data-a>Recorded activity rose sharply in the second half of your ${D.year} export window (from ${U.earlier === 0 ? 'an inactive start' : `${fmt(U.earlier)} earlier`} to ${fmt(U.later)} later).</p>`;
+    },
+  },
+
+  // ---------------- Conversation Comeback ----------------
+  {
+    id: 'comeback', ch: 'The inbox', theme: 't-forest', dur: 9,
+    needs: (D) => !!D.comeback && D.comeback.gapDays >= 30 && D.comeback.after >= 20,
+    html: (D) => {
+      const C = D.comeback;
+      const len = [...C.name.trim()].length;
+      const retMonth = MONTHS_LONG[C.returnedMonth] || 'later';
+      return `
+      <div class="card-rule" data-a><span>THE COMEBACK</span><span>RENEWED THREAD</span></div>
+      <h2 class="h">${reveal('Some threads')}${reveal('<em class="serif-ac">found their way back.</em>')}</h2>
+      <div class="person${len > 26 ? ' xlong' : len > 13 ? ' long' : ''}" data-fit>${stretch(esc(C.name.trim()))}</div>
+      <div class="bridge" data-a>
+        <div class="bridge-node warm"><small>BEFORE GAP</small><strong>${fmt(C.before)}</strong><span>msgs</span></div>
+        <div class="bridge-span"><em>${fmt(C.gapDays)}-day pause</em><i aria-hidden="true"></i></div>
+        <div class="bridge-node cool"><small>AFTER RETURN</small><strong>${fmt(C.after)}</strong><span>msgs</span></div>
+      </div>
+      <div class="grow"></div>
+      <div class="ticket dark-t" data-a><span>Picked back up</span><b>${esc(C.returnedDate ? isoDay(C.returnedDate) : retMonth)}</b></div>`;
+    },
+  },
+
+  // ---------------- 14. Playful Forwarding Motif (Reels & Partner in Scroll) ----------------
+  {
+    id: 'reels', ch: 'The inbox', theme: 't-cobalt', dur: 8,
+    needs: (D) => D.reelsTraded >= 20,
+    html: (D) => {
+      const P = D.reelPartner;
+      const split = P && P.sent != null ? `${fmt(P.sent)} sent · ${fmt(P.received)} received` : P ? `${fmt(P.total)} reels` : '';
+      return `
+      <div class="card-rule" data-a><span>12 · PARTNER IN SCROLL</span><span>REELS IN MOTION</span></div>
+      <h2 class="h">${reveal(P ? 'Every reel had' : 'Forwarded')}${reveal(`<em class="serif-ac">${P ? 'somewhere to go.' : 'in motion.'}</em>`)}</h2>
+      <div class="num mid ac">${count(D.reelsTraded)}</div>
+      <p class="p" data-a>reels traded: <b>${fmt(D.totals.reelsReceived)}</b> came in, <b>${fmt(D.totals.reelsSent)}</b> went out.</p>
+      <div class="grow"><svg class="fill" data-chart="reels" role="img" aria-label="Reels received versus sent"></svg></div>
+      ${P ? `<div class="ticket" data-a><span>Your partner in scroll${P.group ? ' · group' : ''}</span><b>${esc(P.name)} · ${split}</b></div>` : ''}`;
+    },
+  },
+
+  // ---------------- Emoji Evolution ----------------
+  {
+    id: 'emojiEvo', ch: 'The inbox', theme: 't-paper', dur: 9,
+    needs: (D) => Array.isArray(D.emojiEvolution) && D.emojiEvolution.length >= 2,
+    html: (D) => {
+      const qs = D.emojiEvolution.slice(0, 4);
+      const qSub = { Q1: 'JAN–MAR', Q2: 'APR–JUN', Q3: 'JUL–SEP', Q4: 'OCT–DEC' };
+      return `
+      <div class="card-rule" data-a><span>YOUR YEAR IN EMOJIS</span><span>SENT MESSAGES</span></div>
+      <h2 class="h">${reveal('Your emoji')}${reveal('<em class="serif-ac">arc.</em>')}</h2>
+      <div class="q-grid grow" data-a>${qs.map((x) => `<div class="q-cell" data-pop><div class="q-top"><b>${esc(x.q)}</b><span>${qSub[x.q] || ''}</span></div><div class="q-em">${esc(x.emoji)}</div><div class="q-cnt"><strong>${fmt(x.count)}×</strong><small>of ${fmt(x.msgs)} DMs</small></div></div>`).join('')}</div>
+      <p class="p" data-a>Your top emoji sent per eligible quarter of ${D.year}.</p>`;
+    },
+  },
+
+  // ---------------- Vocabulary Evolution ----------------
+  {
+    id: 'vocabEvo', ch: 'The inbox', theme: 't-night', dur: 9,
+    needs: (D) => !D._redacted && Array.isArray(D.vocabEvolution) && D.vocabEvolution.length >= 2,
+    html: (D) => {
+      const qs = D.vocabEvolution.slice(0, 4);
+      return `
+      <div class="card-rule" data-a><span>WORDS THAT DEFINED YOUR YEAR</span><span>SENT VOCABULARY</span></div>
+      <h2 class="h">${reveal('How your phrasing')}${reveal('<em class="serif-ac">shifted.</em>')}</h2>
+      <div class="vocab-list grow" data-a>${qs.map((x) => `<div class="vocab-row"><span class="v-q">${esc(x.q)}</span><div class="v-words">${x.top.map((w, idx) => `<span class="v-w${idx === 0 ? ' top' : ''}">${esc(w.w)}<em>${fmt(w.count)}</em></span>`).join('')}</div></div>`).join('')}</div>
+      <p class="p" data-a>Distinct words most repeated in your typed messages per quarter.</p>`;
     },
   },
 
@@ -384,19 +551,6 @@ export const slides = [
       <div class="chips" data-a><span class="chip hot">${esc(words[0].w)}<b>${fmt(words[0].count)}</b></span>${words.slice(1).map((w) => `<span class="chip">${esc(w.w)}<b>${fmt(w.count)}</b></span>`).join('')}</div>`
         : `<div class="chips" data-a>${D.emoji.dm.slice(1, 6).map((x) => `<span class="chip">${esc(x.e)}<b>${fmt(x.count)}</b></span>`).join('')}</div>`}`;
     },
-  },
-
-  // ---------------- 14. Playful Forwarding Motif (Reels) ----------------
-  {
-    id: 'reels', ch: 'The inbox', theme: 't-forest', dur: 8,
-    needs: (D) => D.reelsTraded >= 20,
-    html: (D) => `
-      <div class="card-rule" data-a><span>12 · REEL EXCHANGE</span><span>FORWARDED IN DMs</span></div>
-      <h2 class="h">${reveal('Forwarded')}${reveal('<em class="serif-ac">in motion.</em>')}</h2>
-      <div class="num mid ac">${count(D.reelsTraded)}</div>
-      <p class="p" data-a>reels traded: <b>${fmt(D.totals.reelsReceived)}</b> came in, <b>${fmt(D.totals.reelsSent)}</b> went out.</p>
-      <div class="grow"><svg class="fill" data-chart="reels" role="img" aria-label="Reels received versus sent"></svg></div>
-      ${D.reelThread?.reels ? `<div class="ticket dark-t" data-a><span>Top reel thread</span><b>${esc(D.reelThread.name)} · ${fmt(D.reelThread.reels)}</b></div>` : ''}`,
   },
 
   // ---------------- 15. Collectible Diagnostic Card (Texting Age) ----------------
@@ -593,6 +747,48 @@ export const slides = [
         <div class="traits">${D.traits.map((t, k) => `<span class="trait" data-stick style="--r:${[-4, 3, -1.5][k]}deg">${esc(t)}</span>`).join('')}</div>
         <div class="stats">${pair.map(([n, l]) => `<div class="stat"><strong>${count(n)}</strong><span>${l}</span></div>`).join('')}</div>
       </div>`;
+    },
+  },
+
+  // ---------------- ScrollBack Awards ----------------
+  {
+    id: 'awards', ch: 'The mirror', theme: 't-night', dur: 10,
+    needs: (D) => Array.isArray(D.awards) && D.awards.length >= 2,
+    html: (D) => {
+      const plaqueIcon = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M8 5h12v7a6 6 0 0 1-12 0V5z" fill="#D7F568"/><path d="M5 7h3v4H5a2 2 0 0 1 0-4zm15 0h3a2 2 0 0 1 0 4h-3V7z" fill="#B7A1FF"/><rect x="12" y="18" width="4" height="4" fill="#F5F1E8"/><rect x="9" y="22" width="10" height="2.5" rx="1" fill="#F5F1E8"/></svg>';
+      return `
+      <div class="card-rule" data-a><span>THE SCROLLBACK AWARDS</span><span>${D.year} HONORS</span></div>
+      <h2 class="h">${reveal('This year’s')}${reveal('<em class="serif-ac">honors.</em>')}</h2>
+      <div class="awards-deck grow" data-a>${D.awards.slice(0, 4).map((a) => `
+        <div class="award-plaque" data-pop>
+          <span class="award-ic">${plaqueIcon}</span>
+          <div class="award-txt">
+            <small>${esc(a.category)}</small>
+            <strong>${esc(a.title)}</strong>
+            <span>${esc(a.evidence)}</span>
+          </div>
+        </div>`).join('')}</div>
+      <p class="p" data-a><span class="soft">Awarded solely from your own recorded ${D.year} activity thresholds.</span></p>`;
+    },
+  },
+
+  // ---------------- A Letter From Your Year ----------------
+  {
+    id: 'letter', ch: 'The mirror', theme: 't-paper', dur: 11,
+    needs: (D) => !!D.letter && Array.isArray(D.letter.paragraphs) && D.letter.paragraphs.length > 0,
+    html: (D) => {
+      const L = D.letter;
+      return `
+      <div class="card-rule" data-a><span>A LETTER FROM YOUR YEAR</span><span>${D.year} KEEPSAKE</span></div>
+      <article class="letter-sheet grow" data-a>
+        <div class="letter-head"><span class="letter-stamp">${D.year}</span><p class="letter-dear">${esc(L.greeting)}</p></div>
+        <div class="letter-body">${L.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+        <footer class="letter-foot">
+          <p>${esc(L.closing[0])}</p>
+          <p>${esc(L.closing[1])}</p>
+          <span class="letter-sig">${esc(L.closing[2])}</span>
+        </footer>
+      </article>`;
     },
   },
 

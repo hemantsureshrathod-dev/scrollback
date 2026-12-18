@@ -3,6 +3,8 @@
 // the actual rendered DOM, PNG exports, MP4 video frames, and downloaded filenames.
 
 import { persona } from '../persona.js';
+import { computeAwards } from '../awards.js';
+import { composeLetter } from '../letter.js';
 
 export function safeFileStem(D, safeMode) {
   if (safeMode) return `scrollback-${D.year}`;
@@ -22,6 +24,7 @@ export function redactData(D) {
     R.profile.avatar = null;
   }
   R._avatarUri = null;
+  R._redacted = true;
 
   // 2. Consistent anonymization of chat & group names
   const chatMap = new Map();
@@ -42,6 +45,11 @@ export function redactData(D) {
   if (R.top) R.top.name = aliasChat(R.top.name, !!R.top.group);
   if (R.replyChat) R.replyChat.name = aliasChat(R.replyChat.name, !!R.replyChat.group);
   if (R.reelThread) R.reelThread.name = aliasChat(R.reelThread.name, !!R.reelThread.group);
+  if (R.reelPartner) R.reelPartner.name = aliasChat(R.reelPartner.name, !!R.reelPartner.group);
+  if (R.midnightPerson) R.midnightPerson.name = aliasChat(R.midnightPerson.name, false);
+  if (R.wentQuiet) R.wentQuiet.name = aliasChat(R.wentQuiet.name, false);
+  if (R.unexpected) R.unexpected.name = aliasChat(R.unexpected.name, false);
+  if (R.comeback) R.comeback.name = aliasChat(R.comeback.name, false);
   if (R.streak) R.streak.name = aliasChat(R.streak.name, !!R.streak.group);
   if (R.funniest) R.funniest.name = aliasChat(R.funniest.name, !!R.funniest.group);
 
@@ -68,6 +76,7 @@ export function redactData(D) {
     R.first.redacted = true;
   }
   R.words = [];
+  R.vocabEvolution = [];
 
   // 5. Search queries
   if (Array.isArray(R.searches)) R.searches = R.searches.map((_, i) => `Search query ${i + 1}`);
@@ -89,9 +98,11 @@ export function redactData(D) {
   R.places = [];
   R.linkDomains = [];
 
-  // 8. Recompute archetype summary against redacted names/handles so no leaked names remain
+  // 8. Recompute archetype, awards, and year-end letter against redacted names/handles
   R.archetype = persona(R);
   R.traits = R.archetype.traits;
+  R.awards = computeAwards(R);
+  R.letter = composeLetter(R);
 
   return R;
 }

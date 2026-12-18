@@ -365,14 +365,57 @@ export function summarize(raw, { year, tz }) {
   const myStyle = createStyle(), circleStyle = createStyle();
   let startsMine = 0, startsAll = 0, streak = null, funniest = null;
   const GAP = 6 * 36e5; // 6 quiet hours: the next message starts a new conversation, not a reply
+  const COMEBACK_GAP = 30 * 864e5;
   const median = (xs) => (xs.length ? xs.sort((a, b) => a - b)[xs.length >> 1] : null);
+  const isoDate = (c) => `${c.y}-${String(c.mo + 1).padStart(2, '0')}-${String(c.d).padStart(2, '0')}`;
+  const cleanVocab = (s) => s
+    .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi, ' ')
+    .replace(/\+?\d[\d\s\-().]{5,}\d/g, ' ')
+    .replace(/(?:^|\s)@[\w.]+/g, ' ');
+
+  // Effective reporting window within the selected year across all recorded DMs.
+  let minYearDi = Infinity, maxYearDi = -Infinity;
   for (const th of raw.threads) {
-    const s = { sent: 0, received: 0, reels: 0, months: new Set() };
-    const replyMe = [], replyThem = [];
-    let prev = null, run = 0, best = 0, lastDay = -2, thLaughs = 0;
-    th.messages.sort((a, b) => a.t - b.t);
     for (const m of th.messages) {
       if (!inYear(m.t)) continue;
+      const c = clock(m.t);
+      const di = dayIndex(c.y, c.mo, c.d);
+      if (di < minYearDi) minYearDi = di;
+      if (di > maxYearDi) maxYearDi = di;
+    }
+  }
+  const dmSpanDays = Number.isFinite(maxYearDi) ? (maxYearDi - minYearDi + 1) : 0;
+  const quietCutoffDi = maxYearDi - 60;
+  const midYearDi = Math.floor((minYearDi + maxYearDi) / 2);
+
+  const qMsgs = [0, 0, 0, 0];
+  const qEmoji = [new Map(), new Map(), new Map(), new Map()];
+  const qWords = [new Map(), new Map(), new Map(), new Map()];
+  let midnightPerson = null, reelPartner = null, wentQuiet = null, unexpected = null, comeback = null;
+
+  for (const th of raw.threads) {
+    const s = { sent: 0, received: 0, reels: 0, reelsSent: 0, reelsRecv: 0, lateSent: 0, lateRecv: 0, months: new Set(), lateMonths: new Set() };
+    const replyMe = [], replyThem = [];
+    const name = th.title || 'Instagram user', group = new Set(th.participants).size > 2;
+    let prev = null, run = 0, best = 0, lastDay = -2, thLaughs = 0;
+    let curStartC = null, curSent = 0, curRecv = 0, bestStreak = null;
+    let earlyHalf = 0, lateHalf = 0, earlierQuiet = 0, duringQuiet = 0, lastYearDi = -Infinity, lastYearC = null, firstYearMo = 11;
+    let anyPrevT = null, priorTotal = 0;
+    const gapCands = [];
+    th.messages.sort((a, b) => a.t - b.t);
+    for (const m of th.messages) {
+      const inY = inYear(m.t);
+      if (inY && anyPrevT !== null && m.t - anyPrevT >= COMEBACK_GAP && priorTotal >= 15) {
+        gapCands.push({
+          gapDays: Math.floor((m.t - anyPrevT) / 864e5),
+          returnedC: clock(m.t),
+          beforeCount: priorTotal,
+          inYearBefore: s.sent + s.received,
+        });
+      }
+      anyPrevT = m.t;
+      priorTotal++;
+      if (!inY) continue;
       const isTyped = m.c && !SYSTEM_LINE.test(m.c) && !(m.att && /attachment|shared/i.test(m.c));
       if (isTyped) (m.s === me ? myStyle : circleStyle).add(m.c, m.t, prev && prev.s === m.s, prev?.t);
       const c = clock(m.t);
@@ -381,40 +424,138 @@ export function summarize(raw, { year, tz }) {
       else if (m.s !== prev.s) (mine ? replyMe : replyThem).push(m.t - prev.t);
       prev = m;
       const di = dayIndex(c.y, c.mo, c.d);
-      if (di !== lastDay) { run = di === lastDay + 1 ? run + 1 : 1; lastDay = di; if (run > best) best = run; }
+      if (di !== lastDay) {
+        if (di === lastDay + 1) { run += 1; } else { run = 1; curStartC = c; curSent = 0; curRecv = 0; }
+        lastDay = di;
+      }
+      if (mine) curSent++; else curRecv++;
+      if (run > best || (run === best && bestStreak && curSent + curRecv > bestStreak.sent + bestStreak.received)) {
+        best = run;
+        bestStreak = { name, days: run, group, startDate: isoDate(curStartC || c), endDate: isoDate(c), sent: curSent, received: curRecv };
+      }
+      if (di <= midYearDi) earlyHalf++; else lateHalf++;
+      if (di < quietCutoffDi) earlierQuiet++; else duringQuiet++;
+      if (di >= lastYearDi) { lastYearDi = di; lastYearC = c; }
+      if (c.mo < firstYearMo) firstYearMo = c.mo;
       if (m.c && !SYSTEM_LINE.test(m.c)) thLaughs += (m.c.toLocaleLowerCase().match(LAUGH_RE) || []).length;
       stamp(m.t, 'dms');
       dmDay.add(dayKey(c));
       s.months.add(c.mo);
       if (m.reel) s.reels++;
       for (const [actor, r] of m.r || []) if (actor === me && r) myReactions.add(r);
+      if (c.h < 4) {
+        s.lateMonths.add(c.mo);
+        if (mine) s.lateSent++; else s.lateRecv++;
+      }
       if (mine) {
         s.sent++; dmSent++;
-        if (m.reel) reelsOut++;
+        if (m.reel) { reelsOut++; s.reelsSent++; }
         if (m.audio) voiceNotes++;
         if (m.photo) photosSent++;
         if (c.h < 4) lateNight++;
         const typed = m.c && !SYSTEM_LINE.test(m.c) && !(m.att && /attachment|shared/i.test(m.c));
         if (typed) {
-          for (const e of emojiIn(m.c)) { const k = emojiKey(e); myEmoji.add(k); if (!emojiShape.has(k)) emojiShape.set(k, e); }
+          const qi = Math.min(3, Math.floor(c.mo / 3));
+          qMsgs[qi]++;
+          for (const e of emojiIn(m.c)) {
+            const k = emojiKey(e);
+            myEmoji.add(k);
+            if (!emojiShape.has(k)) emojiShape.set(k, e);
+            qEmoji[qi].set(k, (qEmoji[qi].get(k) || 0) + 1);
+          }
           laughs += (m.c.toLocaleLowerCase().match(LAUGH_RE) || []).length;
           for (const w of wordsIn(m.c, skip)) myWords.add(w);
+          const vwMap = qWords[qi];
+          for (const w of wordsIn(cleanVocab(m.c), skip)) {
+            if (w.length < 2 || /\d/.test(w)) continue;
+            vwMap.set(w, (vwMap.get(w) || 0) + 1);
+            if (vwMap.size > 4000) {
+              for (const [wk, wv] of vwMap) if (wv <= 1) vwMap.delete(wk);
+            }
+          }
           if (!first || m.t < first.t) first = { t: m.t, text: m.c.slice(0, 80) };
         }
       } else {
         s.received++; dmRecv++;
-        if (m.reel) reelsIn++;
+        if (m.reel) { reelsIn++; s.reelsRecv++; }
       }
     }
     const total = s.sent + s.received;
     if (!total) continue;
-    const name = th.title || 'Instagram user', group = new Set(th.participants).size > 2;
-    threads.push({ name, total, sent: s.sent, received: s.received, reels: s.reels, group, months: s.months.size,
+    threads.push({ name, total, sent: s.sent, received: s.received, reels: s.reels, reelsSent: s.reelsSent, reelsRecv: s.reelsRecv, group, months: s.months.size,
       replyMe: median(replyMe), replyThem: median(replyThem), nReplyMe: replyMe.length, nReplyThem: replyThem.length });
-    if (best > (streak?.days || 0)) streak = { name, days: best, group };
+    if (bestStreak && (bestStreak.days > (streak?.days || 0) || (bestStreak.days === streak?.days && name.localeCompare(streak.name) < 0))) {
+      streak = bestStreak;
+    }
     if (total >= 100 && thLaughs >= 20 && thLaughs / total > (funniest ? funniest.laughs / funniest.total : 0)) funniest = { name, laughs: thLaughs, total, group };
+
+    if (!group && name !== 'Instagram user') {
+      const lateTotal = s.lateSent + s.lateRecv;
+      if (lateTotal >= 15 && (lateTotal / total >= 0.1 || lateTotal >= 25)) {
+        const better = !midnightPerson
+          || lateTotal > midnightPerson.count
+          || (lateTotal === midnightPerson.count && s.lateSent > midnightPerson.sent)
+          || (lateTotal === midnightPerson.count && s.lateSent === midnightPerson.sent && (total > midnightPerson.total || (total === midnightPerson.total && name.localeCompare(midnightPerson.name) < 0)));
+        if (better) midnightPerson = { name, count: lateTotal, sent: s.lateSent, received: s.lateRecv, total, months: s.lateMonths.size };
+      }
+
+      if (dmSpanDays >= 150 && earlierQuiet >= 40 && duringQuiet === 0 && lastYearC) {
+        const quietDays = maxYearDi - lastYearDi;
+        if (quietDays >= 60) {
+          const better = !wentQuiet
+            || earlierQuiet > wentQuiet.earlier
+            || (earlierQuiet === wentQuiet.earlier && (quietDays > wentQuiet.quietDays || (quietDays === wentQuiet.quietDays && name.localeCompare(wentQuiet.name) < 0)));
+          if (better) wentQuiet = { name, earlier: earlierQuiet, later: duringQuiet, quietDays, lastDate: isoDate(lastYearC), total };
+        }
+      }
+
+      if (dmSpanDays >= 150 && lateHalf >= 60 && earlyHalf <= 15 && lateHalf >= 4 * Math.max(5, earlyHalf)) {
+        const gain = lateHalf - earlyHalf;
+        const prevGain = unexpected ? unexpected.later - unexpected.earlier : -1;
+        const better = !unexpected || gain > prevGain || (gain === prevGain && name.localeCompare(unexpected.name) < 0);
+        if (better) unexpected = { name, earlier: earlyHalf, later: lateHalf, total, startMonth: firstYearMo };
+      }
+
+      if (gapCands.length) {
+        for (const g of gapCands) {
+          const afterCount = total - g.inYearBefore;
+          if (afterCount >= 20) {
+            const better = !comeback
+              || g.gapDays > comeback.gapDays
+              || (g.gapDays === comeback.gapDays && (afterCount > comeback.after || (afterCount === comeback.after && name.localeCompare(comeback.name) < 0)));
+            if (better) comeback = { name, gapDays: g.gapDays, returnedDate: isoDate(g.returnedC), returnedMonth: g.returnedC.mo, before: g.beforeCount, after: afterCount };
+          }
+        }
+      }
+    }
+
+    if (name !== 'Instagram user' && s.reels >= 10) {
+      const better = !reelPartner
+        || s.reels > reelPartner.total
+        || (s.reels === reelPartner.total && (s.reelsSent > reelPartner.sent || (s.reelsSent === reelPartner.sent && name.localeCompare(reelPartner.name) < 0)));
+      if (better) reelPartner = { name, group, total: s.reels, sent: s.reelsSent, received: s.reelsRecv };
+    }
   }
   threads.sort((a, b) => b.total - a.total);
+
+  const emojiEvolution = [0, 1, 2, 3].flatMap((qi) => {
+    if (qMsgs[qi] < 10 || !qEmoji[qi].size) return [];
+    const sorted = [...qEmoji[qi].entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const [k, count] = sorted[0];
+    if (count < 5) return [];
+    return [{ q: `Q${qi + 1}`, emoji: emojiShape.get(k) || k, count, msgs: qMsgs[qi] }];
+  });
+
+  const vocabEvolution = [0, 1, 2, 3].flatMap((qi) => {
+    if (qMsgs[qi] < 20 || !qWords[qi].size) return [];
+    const top = [...qWords[qi].entries()]
+      .filter(([, c]) => c >= 3)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+      .map(([w, count]) => ({ w, count }));
+    if (top.length < 2) return [];
+    return [{ q: `Q${qi + 1}`, top, msgs: qMsgs[qi] }];
+  });
 
   // discovery and the ad profile
   const newest = (a, b) => tsOf(b) - tsOf(a);
@@ -501,11 +642,14 @@ export function summarize(raw, { year, tz }) {
     groups: threads.filter((x) => x.group).length,
     starts: { mine: startsMine, all: startsAll },
     streak, funniest,
+    midnightPerson, reelPartner, wentQuiet, unexpected, comeback,
     emoji: {
       dm: myEmoji.top(8, 'e').map((x) => ({ ...x, e: emojiShape.get(x.e) || x.e })),
       comments: commentEmoji.top(5, 'e'), reactions: myReactions.top(5, 'e'), stories: reactEmoji.top(5, 'e'), emojiOnlyComments,
     },
+    emojiEvolution: emojiEvolution.length >= 2 ? emojiEvolution : [],
     words: myWords.top(20, 'w'),
+    vocabEvolution: vocabEvolution.length >= 2 ? vocabEvolution : [],
     style: { me: myStyle.result(), circle: circleStyle.result() },
     firstMessage: first ? { month: firstC.mo, day: firstC.d, time: `${pad(firstC.h)}:${pad(firstC.mi)}`, weekday: WEEKDAY_LONG[firstC.wd], text: first.text } : null,
     camera: Object.fromEntries(camera),

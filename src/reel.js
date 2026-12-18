@@ -28,13 +28,14 @@ const SITE = watermarkLabel();
 // bar counts work done rather than frames done; otherwise it crawls through the heavy cards and races the light ones.
 const FRAME_COST = {
   cover: 106, first: 58, likes: 30, clock: 26, year: 28, creators: 21, tags: 17, searches: 25, audience: 41,
-  inbox: 115, person: 69, timing: 29, language: 50, reels: 68, textage: 36, stories: 66, posts: 31, faces: 29,
-  unfollows: 26, music: 30, algorithm: 19, type: 25, summary: 18, outro: 21,
+  inbox: 115, person: 69, midnight: 28, timing: 29, streak: 25, quiet: 24, unexpected: 24, comeback: 25,
+  reels: 68, emojiEvo: 28, vocabEvo: 26, language: 50, textage: 36, stories: 66, posts: 31, faces: 29,
+  unfollows: 26, music: 30, algorithm: 19, type: 25, awards: 30, letter: 24, summary: 18, outro: 21,
 };
 const DEFAULT_COST = 60;
 
 // cards worth showing, best first; unless the viewer picks, the reel takes the first four they have, plus their type
-const PICKS = ['textage', 'clock', 'person', 'year', 'tags', 'likes', 'searches', 'creators', 'inbox', 'timing', 'language', 'reels', 'audience', 'stories', 'faces', 'music', 'posts', 'unfollows', 'algorithm', 'first'];
+const PICKS = ['textage', 'clock', 'person', 'midnight', 'streak', 'awards', 'emojiEvo', 'reels', 'unexpected', 'comeback', 'quiet', 'vocabEvo', 'letter', 'year', 'tags', 'likes', 'searches', 'creators', 'inbox', 'timing', 'language', 'audience', 'stories', 'faces', 'music', 'posts', 'unfollows', 'algorithm', 'first'];
 const MIDDLE = 4;
 const MIN_PICKS = 5;           // fewer and it's barely a reel (or every card the viewer has, if that's fewer)
 const STORY_MAX = 60;          // seconds an Instagram story plays in one piece; longer videos are split into parts
@@ -44,9 +45,11 @@ const LOCKED = new Set(['cover', 'summary']);
 const NAMES = {
   first: 'First moment', likes: 'Your likes', clock: 'Favourite hour', year: 'Loudest month', creators: 'Top creator',
   tags: 'What you scrolled', searches: 'Searches', audience: 'What you watched', inbox: 'Messages sent',
-  person: 'Number one chat', timing: 'Reply speed', language: 'Your word', reels: 'Reels sent', textage: 'Texting age',
+  person: 'Number one chat', midnight: 'Midnight person', timing: 'Reply speed', streak: 'Unbroken streak',
+  quiet: 'Gone quiet', unexpected: 'Unexpected spike', comeback: 'The comeback', reels: 'Reels & partner',
+  emojiEvo: 'Emoji arc', vocabEvo: 'Words by quarter', language: 'Your word', textage: 'Texting age',
   stories: 'Stories', posts: 'Posts', faces: 'New faces', unfollows: 'Unfollows', music: 'Songs saved',
-  algorithm: 'The algorithm', type: 'Your type',
+  algorithm: 'The algorithm', type: 'Your type', awards: 'ScrollBack awards', letter: 'Year-end letter',
 };
 // seconds each card holds, counted from the moment it starts to wipe in
 const HOLD = { cover: 3.2, middle: 4.2, type: 4.6, summary: 4.4, outro: 3 };
@@ -54,12 +57,13 @@ const HOLD = { cover: 3.2, middle: 4.2, type: 4.6, summary: 4.4, outro: 3 };
 // card's animation takes to settle (measured on the virtual clock, ignoring endless ambient loops).
 const SETTLE = {
   first: 3.2, likes: 2.7, clock: 3.8, year: 2.1, creators: 2.1, tags: 3.0, searches: 3.0, audience: 2.4, inbox: 2.6,
-  person: 2.2, timing: 2.2, language: 2.6, reels: 2.8, textage: 2.6, stories: 2.2, posts: 1.3, faces: 2.1,
-  unfollows: 2.1, music: 1.4, algorithm: 2.6,
+  person: 2.2, midnight: 2.2, timing: 2.2, streak: 2.4, quiet: 2.2, unexpected: 2.2, comeback: 2.2, reels: 2.8,
+  emojiEvo: 2.3, vocabEvo: 2.2, language: 2.6, textage: 2.6, stories: 2.2, posts: 1.3, faces: 2.1,
+  unfollows: 2.1, music: 1.4, algorithm: 2.6, awards: 2.5, letter: 2.2,
 };
 const READ = 1.5, MIN_HOLD = 3;
 // cards with more to read than the usual line or two get extra time on top of READ
-const READ_MORE = { person: 0.7 };
+const READ_MORE = { person: 0.7, awards: 0.8, letter: 1.4 };
 const holdFor = (id) => (id === 'type' ? HOLD.type : SETTLE[id] == null ? HOLD.middle : Math.max(MIN_HOLD, SETTLE[id] + READ + (READ_MORE[id] ?? 0)));
 
 // the last card: where to make your own
