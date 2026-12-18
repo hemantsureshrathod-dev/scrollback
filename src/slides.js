@@ -9,6 +9,7 @@
 
 import { persona } from './persona.js';
 import { textingAge } from './textage.js';
+import { BRAND, watermarkLabel } from './config/brand.js';
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -75,7 +76,7 @@ const ghostBubbles = () => {
 export const slides = [
   // ---------------- Prologue ----------------
   {
-    id: 'cover', ch: 'Afterscroll', theme: 't-tomato', dur: 6.5,
+    id: 'cover', ch: BRAND.name, theme: 't-tomato', dur: 6.5,
     needs: () => true,
     html: (D) => {
       const imgs = D.images.length >= 3 ? D.images : null;
@@ -89,14 +90,14 @@ export const slides = [
       <div class="grow"></div>
       <div class="cover-body">
         <div class="who" data-a>${avatar(D)}@${esc(D.profile.username || 'you')}</div>
-        <h1>${stretch('Afterscroll', 'cover-title')}<span class="reveal"><span class="cover-year">’${count(D.year % 100)}</span></span></h1>
-        <p class="p" data-a>${D.days >= 360 ? `What ${D.year} on Instagram left behind` : `What ${D.days} days of Instagram left behind`}, rebuilt from your own data.</p>
+        <h1>${stretch(esc(BRAND.name), 'cover-title')}<span class="reveal"><span class="cover-year">’${count(D.year % 100)}</span></span></h1>
+        <p class="p" data-a>${D.days >= 360 ? `What ${D.year} on Instagram left behind` : `What ${D.days} days of Instagram left behind`} — ${esc(BRAND.tagline)}</p>
         <span class="cta" data-a>Tap to begin <i>&rarr;</i></span>
       </div>`;
     },
   },
   {
-    id: 'first', ch: 'Afterscroll', theme: 't-night', dur: 7,
+    id: 'first', ch: BRAND.name, theme: 't-night', dur: 7,
     needs: (D) => !!D.first?.text && D.totals.dmSent >= 10,
     html: (D) => `
       <h2 class="h">${D.first.newYear ? `${reveal('Your year began')}${reveal(`at <span class="ac">${esc(D.first.time)}</span>.`)}` : `${reveal(`Your ${D.year} began`)}${reveal(`on <span class="ac">${esc(D.first.label)}</span>.`)}`}</h2>
@@ -502,7 +503,7 @@ export const slides = [
         <div class="badge" data-pop aria-hidden="true"></div>
         <p class="type-adj" data-a>${D.archetype.also ? `also: ${esc(D.archetype.also)}` : 'Your type'}</p>
         <h2 class="h">${D.archetype.noun.split(' ').map((w) => stretch(esc(w))).join('')}</h2>
-        <p class="p">${D.archetype.line}</p>
+        <p class="p">${esc(D.archetype.line)}</p>
         <div class="traits">${D.traits.map((t, k) => `<span class="trait" data-stick style="--r:${[-6, 4, -2][k]}deg">${esc(t)}</span>`).join('')}</div>
         <div class="stats">${pair.map(([n, l]) => `<div class="stat"><strong>${count(n)}</strong><span>${l}</span></div>`).join('')}</div>
       </div>`;
@@ -530,12 +531,13 @@ export const slides = [
       const grid = cells.slice(0, Math.min(10, cells.length - (cells.length % 2)));   // 10 on tall screens; CSS drops the last row on short ones
       return `
       <div class="poster" id="poster" data-a>
-        <div class="pt"><div class="pt-l"><h2 class="h">Afterscroll<br><em>’${D.year % 100}</em></h2><span class="sig"><svg class="as-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><circle cx="104" cy="92" r="56" fill="none" stroke="currentColor" stroke-width="30"/><g transform="translate(76 140.5) rotate(0)"><g stroke="var(--mark-gap, #f3efe6)" stroke-width="20" stroke-linejoin="round"><path d="M-5.35 -4.91L-25.83 24.21L-17.81 22.81L-16.41 30.83L4.07 1.71Z M-4.07 1.71L16.41 30.83L17.81 22.81L25.83 24.21L5.35 -4.91Z" fill="var(--mark-gap, #f3efe6)"/><path d="M0 -6.4C-10.24 -31.36 -36.48 -28.8 -35.2 -1.92C-34.24 19.84 -12.16 16.64 0 6.4Z M0 -6.4C10.24 -31.36 36.48 -28.8 35.2 -1.92C34.24 19.84 12.16 16.64 0 6.4Z" fill="var(--mark-gap, #f3efe6)"/><rect x="-9.28" y="-11.52" width="18.56" height="23.04" rx="5.44" fill="var(--mark-gap, #f3efe6)"/></g><path d="M-5.35 -4.91L-25.83 24.21L-17.81 22.81L-16.41 30.83L4.07 1.71Z M-4.07 1.71L16.41 30.83L17.81 22.81L25.83 24.21L5.35 -4.91Z" fill="var(--mark-bow, currentColor)"/><path d="M0 -6.4C-10.24 -31.36 -36.48 -28.8 -35.2 -1.92C-34.24 19.84 -12.16 16.64 0 6.4Z M0 -6.4C10.24 -31.36 36.48 -28.8 35.2 -1.92C34.24 19.84 12.16 16.64 0 6.4Z" fill="var(--mark-bow, currentColor)"/><path d="M-13.44 -4.48C-17.92 -16 -27.52 -14.72 -26.88 -2.56C-26.24 6.4 -18.56 5.76 -13.44 -4.48Z M13.44 -4.48C17.92 -16 27.52 -14.72 26.88 -2.56C26.24 6.4 18.56 5.76 13.44 -4.48Z" fill="var(--mark-gap, #f3efe6)"/><rect x="-9.28" y="-11.52" width="18.56" height="23.04" rx="5.44" fill="var(--mark-bow, currentColor)"/></g></svg>afterscroll.pages.dev</span></div>${avatar(D)}</div>
+        <div class="pt"><div class="pt-l"><h2 class="h">${esc(BRAND.name)}<br><em>’${D.year % 100}</em></h2><span class="sig"><svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="none" stroke="currentColor" stroke-width="18"/><path d="M98 66L60 100l38 34V66zm42 0l-38 34 38 34V66z" fill="var(--mark-bow, #ff4a1c)"/></svg>${esc(watermarkLabel())}</span></div>${avatar(D)}</div>
         <div class="grid">${grid.map(([k, v]) => `<div><small>${k}</small><b data-fit>${v}</b></div>`).join('')}</div>
         <div><small class="lbl">Type</small><div class="h type-name">${esc(D.archetype.name)}</div></div>
         <div class="foot"><span>@${esc(D.profile.username)}</span><span>${D.dmDaily.length && D.silentDays === 0 ? 'Not one silent day' : D.days >= 360 ? `${D.year}` : `${D.days} days`}</span></div>
         <div class="ribbon" aria-hidden="true"><i style="background:var(--tomato)"></i><i style="background:var(--cobalt)"></i><i style="background:var(--yolk)"></i><i style="background:var(--forest)"></i><i style="background:var(--blush)"></i></div>
       </div>
+      <label class="share-opt" data-a><input type="checkbox" id="includePersonal" /><span>Include personal info in saved exports <small>(Safe to Share is on by default)</small></span></label>
       <div class="actions" data-a><button class="btn" id="save">Save image</button><button class="btn" id="video">Save video</button><button class="btn ghost again" id="again" aria-label="Watch again"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.6h4.6"/></svg></button></div>`;
     },
   },

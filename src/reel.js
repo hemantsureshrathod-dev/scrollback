@@ -7,7 +7,8 @@
 // Nothing leaves the device.
 import { play } from './player.js';
 import { track } from './analytics.js';
-import { CREDITS } from './credits.js';
+import { BRAND, watermarkLabel } from './config/brand.js';
+import { redactData, safeFileStem } from './privacy/redact.js';
 import { esc } from './slides.js';
 
 const W = 1080, H = 1920;          // the video, in pixels: an Instagram story exactly
@@ -20,7 +21,7 @@ const FPS = 30;
 // goes up and reaches 100% when the video is done.
 const FAST_AT = 0.3, FAST_TO = 0.68;
 const shown = (f) => (f <= FAST_AT ? (f * FAST_TO) / FAST_AT : FAST_TO + ((f - FAST_AT) * (1 - FAST_TO)) / (1 - FAST_AT));
-const SITE = new URL(CREDITS.site).host;
+const SITE = watermarkLabel();
 
 // Roughly how long one frame of each card takes to draw (ms), measured after the counter stand-ins and the overlapped
 // encode made drawing cheaper; only the ratios matter. A busy card costs ten times a quiet one, so the
@@ -67,8 +68,8 @@ const OUTRO = {
   html: () => `
     <div class="grow"></div>
     <div class="outro">
-      <h2 class="outro-h"><span class="reveal"><span data-stretch>Make</span></span><span class="reveal"><span data-stretch>yours.</span></span></h2>
-      <p class="p" data-a>Your Instagram year, rebuilt from your own data export. Free, and nothing is uploaded.</p>
+      <h2 class="outro-h"><span class="reveal"><span data-stretch>${esc(BRAND.name)}</span></span></h2>
+      <p class="p" data-a>${esc(BRAND.tagline)} ${esc(BRAND.description)} No tracking, nothing uploaded.</p>
       <span class="outro-url" data-a>${esc(SITE)}</span>
     </div>
     <div class="grow"></div>`,
@@ -267,7 +268,7 @@ const comesBack = (signal) => new Promise((resolve, reject) => {
  * onPause(true/false) when the page goes to the background (it waits there, and carries on when it is back);
  * signal cancels.
  */
-export async function recordReel(D, slides, { picks, hideNames = false, onProgress = () => {}, onPause = () => {}, signal } = {}) {
+export async function recordReel(D, slides, { picks, safeShare = true, hideNames = false, onProgress = () => {}, onPause = () => {}, signal } = {}) {
   const [{ Output, Mp4OutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH }, { getFontEmbedCSS }, shot] = await Promise.all([import('mediabunny'), import('html-to-image'), import('modern-screenshot')]);
   const plan = reelPlan(slides, picks);
   const starts = [];
@@ -282,8 +283,11 @@ export async function recordReel(D, slides, { picks, hideNames = false, onProgre
     workDone.push(sum);
   }
 
+  // Apply Safe to Share redaction directly to the source data before rendering video frames
+  const safe = !!(safeShare || hideNames);
+  const baseD = safe ? redactData(D) : D;
   // a light copy of the year for the cover's photo wall: a couple of dozen photos is all it can show
-  const Dv = { ...D, images: D.images.slice(0, 24) };
+  const Dv = { ...baseD, images: (baseD.images || []).slice(0, 24) };
 
   // the hidden stage: the real one, cloned, without its controls
   const rig = document.createElement('div');
@@ -305,7 +309,7 @@ export async function recordReel(D, slides, { picks, hideNames = false, onProgre
   try {
     await document.fonts.ready;
     stopPlayer = play(Dv, plan.map((p) => p.slide), {
-      mini: true, clock, reducedMotion: false, hideNames, autoStart: false,
+      mini: true, clock, reducedMotion: false, safeMode: safe, autoStart: false,
       els: { stage, slides: host, bars: stage.querySelector('.bars'), chap: stage.querySelector('.chap') },
     });
 
@@ -429,7 +433,7 @@ let lastPicks = null; // the viewer's last choice, kept while the page is open
 // While a video is being made, a note ({ cards, pct }) sits in sessionStorage. If the tab is killed (a phone running
 // out of memory reloads the page) the note survives the reload, so the next time the picker opens we know it
 // happened, and how far it got.
-const RUNNING = 'afterscroll.reel';
+const RUNNING = 'scrollback.reel';
 const setRunning = (info) => { try { info ? sessionStorage.setItem(RUNNING, JSON.stringify(info)) : sessionStorage.removeItem(RUNNING); } catch { /* storage off */ } };
 const takeKilled = () => {
   try {
@@ -440,9 +444,10 @@ const takeKilled = () => {
     return info && typeof info === 'object' ? info : {};
   } catch { return null; }
 };
-export async function openReel(D, slides, { hideNames = false, fileStem = 'afterscroll' } = {}) {
+export async function openReel(D, slides, { safeShare = true, includePersonal = false } = {}) {
   if (open) return;
   open = true;
+  let wantPersonal = !!includePersonal && !safeShare;
   const inApp = IN_APP.test(navigator.userAgent);
   const killedInfo = takeKilled();
   const killed = !!killedInfo;
@@ -510,7 +515,7 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
     view(`
       <h2 class="reel-h" id="reelTitle">Videos don’t work in this browser</h2>
       <p class="reel-p">${inApp
-        ? 'The app you opened this link in can’t make videos. Open <b>' + esc(SITE) + '</b> in Safari or Chrome instead (tap <b>•••</b>, then <b>Open in browser</b>). You’ll need to open your export there again.'
+        ? `The app you opened this link in can’t make videos. Open <b>${esc(SITE)}</b> in Safari or Chrome instead (tap <b>•••</b>, then <b>Open in browser</b>). You’ll need to open your export there again.`
         : 'Your browser can’t encode video on this device. Try the latest Chrome or Safari. You can still save each card as an image.'}</p>
       <div class="reel-btns"><button class="btn" type="button" data-close>OK</button></div>`);
     on('[data-close]', () => { track('reel_closed', { after: 'unsupported' }); close(); });
@@ -530,9 +535,9 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
     state = 'other';
   };
 
-  const ready = (blob, ms) => {
+  const ready = (blob, ms, activeSafe) => {
     url = URL.createObjectURL(blob);
-    const name = `${fileStem}-reel.mp4`;
+    const name = `${safeFileStem(D, activeSafe)}-reel.mp4`;
     const file = new File([blob], name, { type: 'video/mp4' });
     let canShare = false;
     try { canShare = !!navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches; } catch { canShare = false; }
@@ -540,8 +545,8 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
     track('reel_ready', { render_s: Math.round(ms / 1000), size_mb: Math.round(blob.size / 1e5) / 10, cards: job.cards, paused_n: job.pauses, can_share: canShare ? 'yes' : 'no' });
     view(`
       <h2 class="reel-h" id="reelTitle">Your video is ready</h2>
-      <video class="reel-video" src="${url}" autoplay muted loop playsinline aria-label="Preview of your Afterscroll video"></video>
-      <p class="reel-p small">No sound, so you can add a song in Instagram.</p>
+      <video class="reel-video" src="${url}" autoplay muted loop playsinline aria-label="Preview of your ${esc(BRAND.name)} video"></video>
+      <p class="reel-p small">${activeSafe ? 'Safe to Share mode applied. ' : ''}No sound, so you can add a song in Instagram.</p>
       <div class="reel-btns"><button class="btn" type="button" data-save>${canShare ? 'Share video' : 'Save video'}</button><button class="btn ghost" type="button" data-close>Done</button></div>`);
     const savedWith = (method) => ({ method, cards: job.cards, seconds_to_save: Math.round((performance.now() - job.readyAt) / 1000), save_n: ++job.saves });
     state = 'ready';
@@ -549,7 +554,7 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
     on('[data-save]', async () => {
       if (canShare) {
         try {
-          await navigator.share({ files: [file], title: 'My Afterscroll' });
+          await navigator.share({ files: [file], title: `My ${BRAND.name}` });
           saved = true;
           track('reel_saved', savedWith('shared'));
         } catch (err) {
@@ -578,11 +583,22 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
       <div class="reel-picks" role="group" aria-labelledby="reelTitle" aria-describedby="reelHint">
         ${ids.map((id) => `<button type="button" class="reel-pick ${esc(theme[id] || 't-paper')}" data-id="${esc(id)}" aria-pressed="false"><span>${esc(NAMES[id])}</span><i aria-hidden="true"></i></button>`).join('')}
       </div>
+      <label class="reel-safe"><input type="checkbox" data-personal /><span>Include personal info (names, handles, photos &amp; quotes) <small>Safe to Share is on by default.</small></span></label>
       <div class="reel-foot">
         <p class="reel-p small reel-count" aria-live="polite"></p>
         <div class="reel-btns"><button class="btn" type="button" data-make>Make video</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
       </div>`);
-    const count = dlg.querySelector('.reel-count'), makeBtn = dlg.querySelector('[data-make]');
+    const count = dlg.querySelector('.reel-count'), makeBtn = dlg.querySelector('[data-make]'), personalBox = dlg.querySelector('[data-personal]');
+    if (personalBox) {
+      personalBox.checked = wantPersonal;
+      personalBox.addEventListener('change', () => {
+        if (personalBox.checked && !D.demo) {
+          const ok = window.confirm('Include personal usernames, chat names, photos, searches, and message quotes in the exported video?');
+          if (!ok) { personalBox.checked = false; wantPersonal = false; return; }
+        }
+        wantPersonal = personalBox.checked;
+      });
+    }
     const sync = () => {
       for (const b of dlg.querySelectorAll('.reel-pick')) b.setAttribute('aria-pressed', String(picked.has(b.dataset.id)));
       const chosen = ids.filter((id) => picked.has(id));
@@ -643,9 +659,10 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
     setRunning({ cards: picks.length, pct: 0 });
     let nextMark = 10; // the note in sessionStorage is refreshed every 10%
     try {
+      const activeSafe = !wantPersonal;
       const blob = await recordReel(D, slides, {
         picks,
-        hideNames,
+        safeShare: activeSafe,
         signal: ctl.signal,
         onPause: (paused) => {
           note.textContent = paused ? 'Paused while this page is in the background. Come back to it and it carries on.' : '';
@@ -663,7 +680,7 @@ export async function openReel(D, slides, { hideNames = false, fileStem = 'after
         },
       });
       wake?.release?.().catch(() => {}); wake = null;
-      if (!ctl.signal.aborted) ready(blob, performance.now() - t0);
+      if (!ctl.signal.aborted) ready(blob, performance.now() - t0, activeSafe);
     } catch (err) {
       wake?.release?.().catch(() => {}); wake = null;
       if (err?.name === 'AbortError' || ctl.signal.aborted) return;

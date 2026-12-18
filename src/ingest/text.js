@@ -83,7 +83,7 @@ export function wordsIn(s, skip) {
   return out;
 }
 
-// Instagram's own lines inside a chat, which nobody typed
-export const SYSTEM_LINE = /^(you )?(sent an attachment|reacted .* to your message|liked a message|unsent a message|started (a|an) (video|audio) (call|chat)|.*(missed|ended) .*call|changed the (group|theme|chat)|named the group|added .* to the group|left the group|.* sent an attachment\.?|.* shared a (story|post|reel)|mentioned you in their story|replied to your story|reacted to your story)/i;
+// Instagram's own lines inside a chat, which nobody typed (bounded prefixes prevent backtracking)
+export const SYSTEM_LINE = /^(you )?(sent an attachment|reacted [^\n]{1,32}? to your message|liked a message|unsent a message|started (a|an) (video|audio) (call|chat)|[^\n]{0,80}?(missed|ended) [^\n]{0,40}?call|changed the (group|theme|chat)|named the group|added [^\n]{1,80}? to the group|left the group|[^\n]{0,80}? sent an attachment\.?|[^\n]{0,80}? shared a (story|post|reel)|mentioned you in their story|replied to your story|reacted to your story)/i;
 
 export const LAUGH_RE = /\b(?:ha){2,}h?\b|\blo+l+\b|\blmao+\b|😂|🤣/giu;

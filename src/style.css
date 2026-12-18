@@ -821,20 +821,20 @@ html{scroll-behavior:smooth}
   .l-tile::before{transition:none}
 }
 
-/* Afterscroll mark: ring in currentColor; the bow takes the year's ribbon colour; the gap matches the ground */
-.as-mark{display:inline-block;width:1.3em;height:1.3em;flex:none;vertical-align:-.3em;margin-right:.32em;--mark-bow:var(--tomato);--mark-gap:var(--paper)}
+/* ScrollBack mark + Safe to Share controls */
+.sb-mark,.as-mark{display:inline-block;width:1.3em;height:1.3em;flex:none;vertical-align:-.3em;margin-right:.32em;--mark-bow:var(--tomato);--mark-gap:var(--paper)}
 .l-top .wordmark{display:inline-flex;align-items:center}
-.l-top .wordmark .as-mark{vertical-align:0}
-.l-foot .as-mark{--mark-bow:var(--yolk);--mark-gap:var(--ink)}
-.l-foot .bl-row{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:4px}
-.l-foot a.bl-badge{display:block;flex:0 0 auto;width:250px;max-width:100%;line-height:0;text-decoration:none;border-radius:12px;box-shadow:0 0 0 1.5px rgba(243,239,230,.28);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s}
-.l-foot a.bl-badge img{display:block;width:100%;height:auto;aspect-ratio:250/68;border-radius:12px}
-.l-foot a.ph-badge img{aspect-ratio:250/54}
-.l-foot a.bl-badge:hover{transform:translateY(-2px);box-shadow:0 0 0 1.5px var(--yolk)}
-@media (prefers-reduced-motion:reduce){.l-foot a.bl-badge{transition:none}.l-foot a.bl-badge:hover{transform:none}}
+.l-top .wordmark .sb-mark,.l-top .wordmark .as-mark{vertical-align:0}
+.l-foot .sb-mark,.l-foot .as-mark{--mark-bow:var(--yolk);--mark-gap:var(--ink)}
 .poster .pt-l{display:flex;flex-direction:column;gap:2.4cqw;min-width:0}
 .poster .sig{display:inline-flex;align-items:center;gap:.45em;font:700 12px/1 var(--text);color:#141011b0;white-space:nowrap}
-.poster .sig .as-mark{width:1.6em;height:1.6em;margin:0;vertical-align:0}
+.poster .sig .sb-mark,.poster .sig .as-mark{width:1.6em;height:1.6em;margin:0;vertical-align:0}
+.share-opt{display:flex;align-items:flex-start;gap:2.2cqw;padding:2.2cqw 3cqw;border-radius:3.2cqw;background:color-mix(in srgb,var(--fg) 10%,transparent);font:600 clamp(11px,3.2cqw,13px)/1.3 var(--text);cursor:pointer;flex:none}
+.share-opt input{flex:none;margin-top:.15em;accent-color:var(--ac);width:1.15em;height:1.15em}
+.share-opt small{display:block;font-weight:500;color:var(--soft)}
+.reel-safe{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent);font:600 13px/1.35 var(--text);cursor:pointer}
+.reel-safe input{flex:none;margin-top:2px;accent-color:var(--tomato);width:16px;height:16px}
+.reel-safe small{display:block;font-weight:500;opacity:.72}
 
 
 /* hero phone: the real stage, drawn at 390px wide and scaled into the phone (see heroPhone in main.js) */
@@ -845,7 +845,7 @@ html{scroll-behavior:smooth}
 
 /* the video (reel.js): a hidden 9:16 copy of the stage, drawn frame by frame */
 .reel-rig{position:fixed;left:-10000px;top:0;width:432px;height:768px;overflow:hidden;pointer-events:none;z-index:-1}
-.reel-rig .bars,.reel-rig .top,.reel-rig .cta,.reel-rig .actions{display:none}
+.reel-rig .bars,.reel-rig .top,.reel-rig .cta,.reel-rig .actions,.reel-rig .share-opt{display:none}
 .reel-stamp{position:absolute;z-index:4;left:0;right:0;bottom:calc(var(--padBot) / 2);transform:translateY(50%);text-align:center;font:700 12px/1 var(--text);letter-spacing:.01em;opacity:.6;pointer-events:none}
 .outro{display:grid;gap:5cqw}
 .outro-h{font:900 clamp(56px,30cqw,170px)/.82 var(--disp);font-stretch:62%;letter-spacing:-.03em}

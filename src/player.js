@@ -2,9 +2,10 @@
 // play() returns a stop() that removes every listener and timer it added.
 import { fmt, dotUnit, ringUnit } from './slides.js';
 import { track } from './analytics.js';
-import { CREDITS } from './credits.js';
+import { BRAND, watermarkLabel } from './config/brand.js';
+import { redactData, safeFileStem } from './privacy/redact.js';
 
-const SITE = new URL(CREDITS.site).host;
+const SITE = watermarkLabel();
 
 // the real clock; the video recorder (reel.js) passes its own so it can step time frame by frame
 const REAL = {
@@ -18,7 +19,7 @@ const REAL = {
 // controls or key handling, and never touches the page's theme colour.
 // clock / reducedMotion / hideNames / autoStart: for the video recorder, which drives the cards itself
 // (stop.go) on its own clock, always with motion, and with names hidden if the viewer hid them.
-export function play(D, slides, { onExit, start, mini = false, els = null, clock = null, reducedMotion = null, hideNames = false, autoStart = true } = {}) {
+export function play(D, slides, { onExit, start, mini = false, els = null, clock = null, reducedMotion = null, hideNames = false, safeMode = false, autoStart = true } = {}) {
   const T = clock || REAL;
   const $ = (id) => (els ? els[id] : document.getElementById(id));
   const life = new AbortController();
@@ -55,32 +56,21 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
   });
   barsEl.innerHTML = groups.map((g) => `<span class="grp" style="flex:${g.ks.length}">${g.ks.map(() => '<i><b></b></i>').join('')}</span>`).join('');
   const bars = [...barsEl.querySelectorAll('i')];
-  // friends' names → initials, on screen and so in saved images: chat titles, plus first names of
-  // one-to-one chats (cards and the type line use those). ponytail: a 1:1 chat whose first word is a
-  // common word ("The Rock") would mask that word everywhere; rare enough to accept.
+  // Safe to Share Mode: redacts usernames, chat names, photos, quotes, searches, creator handles, and filenames.
+  // Public exports default to Safe to Share ON unless the user explicitly opts in to include personal details.
   const hideBtn = $('hidenames');
-  let hide = !!hideNames;
-  const initials = (s) => s.split(/\s+/).map((w) => w.match(/\p{L}/u)?.[0]).filter(Boolean).map((c) => `${c.toLocaleUpperCase()}.`).join(' ');
-  const masks = new Map();
-  for (const c of [...D.threads, D.streak, D.funniest]) {
-    const n = c?.name?.trim();
-    if (!n || n === 'Instagram user' || !initials(n)) continue;
-    masks.set(n, initials(n));
-    if (!c.group) masks.set(n.split(/\s+/)[0], initials(n.split(/\s+/)[0]));
+  let safePreview = !!(safeMode || hideNames);
+  let includePersonal = false;
+  let safeCache = null;
+  const getSafeD = () => (safeCache ??= redactData(D));
+  const activeD = () => (safePreview ? getSafeD() : D);
+  const isExportSafe = () => safePreview || !includePersonal;
+
+  if (hideBtn) {
+    hideBtn.setAttribute('aria-pressed', String(safePreview));
+    hideBtn.setAttribute('aria-label', safePreview ? 'Safe to Share preview on: show personal details' : 'Preview Safe to Share mode');
   }
-  const nameRe = masks.size && new RegExp(`(?<![\\p{L}\\p{N}])(${[...masks.keys()].sort((a, b) => b.length - a.length).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'gu');
-  function maskNames(el) {
-    if (!nameRe) return;
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n; (n = w.nextNode());) {
-      const orig = n._orig ?? n.data;
-      const out = hide ? orig.replace(nameRe, (m) => masks.get(m)) : orig;
-      if (out !== n.data) { n._orig = orig; n.data = out; }
-    }
-    fit(el);
-  }
-  hideBtn?.setAttribute('aria-pressed', 'false');
-  const chapterName = (ch) => (ch === 'Afterscroll' ? `Afterscroll ’${D.year % 100}` : ch);
+  const chapterName = (ch) => (ch === BRAND.name ? `${BRAND.name} ’${D.year % 100}` : ch);
 
   const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
   const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -557,12 +547,13 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       }, () => { chapEl.textContent = name; });
   }
 
-  function go(n, origin) {
-    if (life.signal.aborted || n < 0 || n >= slides.length || n === i) return;
+  function go(n, origin, { force = false } = {}) {
+    if (life.signal.aborted || n < 0 || n >= slides.length || (!force && n === i)) return;
     if (saveStatus) saveStatus.textContent = '';
     const dir = n > i ? 1 : -1;
     i = n;
     const s = slides[i];
+    const data = activeD();
     while (host.children.length > 1) host.firstElementChild.remove();
     const old = host.lastElementChild;
     old?._wipe?.finish();
@@ -570,10 +561,9 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
     const el = document.createElement('section');
     el.className = `slide ${s.theme}${s.flush ? ' flush' : ''}`;
     el.setAttribute('aria-label', `${s.ch}, slide ${i + 1} of ${slides.length}`);
-    el.innerHTML = s.html(D);
+    el.innerHTML = s.html(data);
     host.append(el);
     buildOdometers(el);
-    if (hide) maskNames(el);
     fit(el);
     document.fonts.ready.then(() => el.isConnected && fit(el));
 
@@ -586,7 +576,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       document.querySelector('meta[name=theme-color]').content = css(el, '--bg');
     };
     T.clear(swapT);
-    const wiping = old?.classList.contains('slide') && !reduced;
+    const wiping = !force && old?.classList.contains('slide') && !reduced;
     if (wiping) {
       const R = Math.hypot(Math.max(o.x, W - o.x), Math.max(o.y, H - o.y)) + 4;
       el._wipe = el.animate([{ clipPath: `circle(0px at ${o.x}px ${o.y}px)` }, { clipPath: `circle(${R}px at ${o.x}px ${o.y}px)` }], { duration: 860, easing: inOut });
@@ -666,14 +656,14 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
         restore.push([im, im.src]); im.src = url; await im.decode().catch(() => {});
       } catch { /* keep the original src */ }
     }));
-    const opts = { pixelRatio: Math.max(2, 1080 / node.clientWidth), filter: (n) => !n.classList?.contains('actions') };
+    const opts = { pixelRatio: Math.max(2, 1080 / node.clientWidth), filter: (n) => !n.classList?.contains('actions') && !n.classList?.contains('share-opt') };
     let raw;
     try { await toBlob(node, opts).catch(() => {}); raw = await toBlob(node, opts); }
     finally { restore.forEach(([im, src]) => { im.src = src; }); }
     if (!raw) throw new Error('Could not render this card as a PNG.');
     const blob = await toStory(raw, node);
     if (canShareFiles) {
-      await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: `Afterscroll ’${D.year % 100}` });
+      await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: `${BRAND.name} ’${D.year % 100}` });
       return 'shared';
     }
     const url = URL.createObjectURL(blob);
@@ -682,17 +672,63 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     return 'saved';
   }
-  const fileName = (what) => `afterscroll-${D.year}-${(D.profile.username || 'me').replace(/[^\w.-]/g, '')}-${what}.png`;
+  const fileName = (what, safe = isExportSafe()) => `${safeFileStem(D, safe)}-${what}.png`;
+
+  // Renders a genuine redacted DOM/canvas copy off-screen when Safe to Share is active for exports
+  // while the user is viewing unredacted slides on screen (no removable visual overlay).
+  async function exportSafeSlide(slideObj, posterOnly, name) {
+    const rig = document.createElement('div');
+    rig.className = 'reel-rig';
+    rig.setAttribute('aria-hidden', 'true');
+    rig.inert = true;
+    const rigStage = document.getElementById('stage').cloneNode(true);
+    rigStage.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+    for (const a of ['id', 'tabindex', 'aria-live']) rigStage.removeAttribute(a);
+    rigStage.className = 'stage mini';
+    rigStage.style.cssText = `width:${stage.clientWidth || 390}px;height:${stage.clientHeight || 693}px`;
+    rig.append(rigStage);
+    document.body.append(rig);
+    const rigHost = rigStage.querySelector('.slides');
+    const stopRig = play(getSafeD(), [slideObj], {
+      mini: true, reducedMotion: true, autoStart: false,
+      els: { stage: rigStage, slides: rigHost, bars: rigStage.querySelector('.bars'), chap: rigStage.querySelector('.chap') },
+    });
+    try {
+      stopRig.go(0);
+      await document.fonts.ready;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => setTimeout(r, 30));
+      const rigSlide = rigHost.lastElementChild;
+      const target = posterOnly ? rigSlide.querySelector('#poster') : rigSlide;
+      return await exportImage(target, name);
+    } finally {
+      stopRig();
+      rig.remove();
+    }
+  }
 
   function wireSummary(el) {
     el.querySelector('#again').addEventListener('click', (e) => { e.stopPropagation(); go(0); });
+    const opt = el.querySelector('#includePersonal');
+    if (opt) {
+      opt.checked = includePersonal;
+      opt.addEventListener('change', (e) => {
+        e.stopPropagation();
+        if (opt.checked && !D.demo) {
+          const ok = window.confirm('Include personal usernames, chat names, photos, searches, and message quotes in exported images and videos?');
+          if (!ok) { opt.checked = false; includePersonal = false; return; }
+        }
+        includePersonal = opt.checked;
+        if (saveStatus) saveStatus.textContent = isExportSafe() ? 'Safe to Share active for exports' : 'Personal info enabled for exports';
+      });
+    }
     // the highlight reel as an MP4, made on this device (reel.js loads only when asked for)
     const vid = el.querySelector('#video');
     vid?.addEventListener('click', async (e) => {
       e.stopPropagation();
       try {
         const { openReel } = await import('./reel.js');
-        openReel(D, slides, { hideNames: hide, fileStem: fileName('x').replace(/-x\.png$/, '') });
+        openReel(D, slides, { safeShare: isExportSafe(), includePersonal });
       } catch (err) {
         console.error(err);
         track('reel_failed', { reason: 'load_error', stage: 'opening' });
@@ -706,8 +742,12 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       e.stopPropagation();
       btn.textContent = 'Rendering…';
       try {
-        const method = await exportImage(el.querySelector('#poster'), fileName('poster'));
-        btn.textContent = method === 'saved' ? 'Saved' : idle;
+        const safe = isExportSafe();
+        const name = fileName('poster', safe);
+        const method = safe && !safePreview
+          ? await exportSafeSlide(slides[i], true, name)
+          : await exportImage(el.querySelector('#poster'), name);
+        btn.textContent = method === 'saved' ? (safe ? 'Saved (Safe)' : 'Saved') : idle;
         track('card_exported', { card_id: 'summary', method });
       } catch (err) {
         if (err?.name !== 'AbortError') console.error(err);
@@ -728,10 +768,14 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       if (!paused) setPaused(true);
       document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch { /* ignore */ } });
       saveBtn.classList.add('busy');
-      if (saveStatus) saveStatus.textContent = 'Preparing PNG…';
+      const safe = isExportSafe();
+      if (saveStatus) saveStatus.textContent = safe ? 'Preparing Safe PNG…' : 'Preparing PNG…';
       try {
-        const method = await exportImage(el, fileName(slides[i].id));
-        if (saveStatus) saveStatus.textContent = method === 'saved' ? 'Downloaded' : 'Shared or saved';
+        const name = fileName(slides[i].id, safe);
+        const method = safe && !safePreview
+          ? await exportSafeSlide(slides[i], false, name)
+          : await exportImage(el, name);
+        if (saveStatus) saveStatus.textContent = method === 'saved' ? (safe ? 'Downloaded (Safe to Share)' : 'Downloaded') : (safe ? 'Shared (Safe to Share)' : 'Shared or saved');
         track('card_exported', { card_id: slides[i].id, method });
       } catch (err) {
         if (err?.name !== 'AbortError') {
@@ -747,13 +791,13 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
 
     // tap zones: left third back, rest forward; press-and-hold pauses
     stage.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, label, input, a')) return;
       downAt = performance.now(); held = false;
       holdT = setTimeout(() => { held = true; if (!paused) setPaused(true); }, 260);
     }, sig);
     stage.addEventListener('pointerup', (e) => {
       clearTimeout(holdT);
-      if (e.target.closest('button') || !downAt) return;
+      if (e.target.closest('button, label, input, a') || !downAt) return;
       downAt = 0;
       if (held) { setPaused(false); return; }
       const r = stage.getBoundingClientRect();
@@ -765,12 +809,11 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
     pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); setPaused(!paused); }, sig);
     hideBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      hide = !hide;
-      hideBtn.setAttribute('aria-pressed', String(hide));
-      hideBtn.setAttribute('aria-label', hide ? "Show friends' names" : "Hide friends' names");
-      if (saveStatus) saveStatus.textContent = hide ? 'Names hidden' : 'Names shown';
-      const el = host.lastElementChild;
-      if (el?.classList.contains('slide')) maskNames(el);
+      safePreview = !safePreview;
+      hideBtn.setAttribute('aria-pressed', String(safePreview));
+      hideBtn.setAttribute('aria-label', safePreview ? 'Safe to Share preview on: show personal details' : 'Preview Safe to Share mode');
+      go(i, null, { force: true });
+      if (saveStatus) saveStatus.textContent = safePreview ? 'Safe to Share preview on' : 'Showing personal details';
     }, sig);
     closeBtn?.addEventListener('click', (e) => { e.stopPropagation(); onExit?.(); }, sig);
     document.querySelector('.nav-prev').addEventListener('click', () => go(i - 1), sig);
@@ -798,7 +841,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
   });
   if (!clock) ro.observe(stage); // a recorder's stage never resizes, and a redraw on real time would break its frames
 
-  if (!mini) window.__afterscroll = { go, slides: slides.map((s) => s.id) }; // debug hook for layout checks
+  if (!mini) window.__scrollback = { go, slides: slides.map((s) => s.id) }; // debug hook for layout checks
 
   // preload images and fonts, then start
   if (autoStart) {

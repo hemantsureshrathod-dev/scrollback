@@ -1,48 +1,10 @@
-# Afterscroll
+# ScrollBack
 
-> Afterscroll (https://afterscroll.pages.dev/) is a free "Instagram Wrapped": a web page that turns a person's own Instagram data export into a year-in-review story. The export is read entirely inside the browser tab. Nothing is uploaded, there is no server that receives it, no account, no sign-in and no AI. It is open source (MIT) and made by one person, Salman Faraj. It is independent and not affiliated with Instagram or Meta.
+> ScrollBack ("Your year. Beyond the feed.") is a privacy-first, personalized Instagram year-in-review experience built from your own Instagram data export. Everything runs locally inside your browser tab: no server, no sign-in, no third-party analytics, and no data uploaded. A project by mindofhemant, built upon the open-source Afterscroll project by Salman Faraj (MIT License).
 
 ## Key facts
 
-- What it is: a single web page that works in any modern browser (Safari, Chrome and others) on phones and computers. No app to install.
-- Price: free. No ads, no sign-in, never asks for an Instagram username or password.
-- Input: the Instagram data export ("Download your information" / "Export your information"), in JSON format. The HTML format is not supported. Users drop the zip (or several zips from a split export, or the unzipped folder) onto the page.
-- Privacy: the zip is opened and read in the browser with the File API. Results are kept in memory and are gone when the tab closes. Nothing is stored or sent anywhere. Google Analytics (via Google Tag Manager) counts page visits and a few clicks, such as starting the demo, submitting an export or saving a card, and never receives file names, account details, message content, names or photos.
-- Output: up to 23 tap-through story cards in five chapters. A card only appears when the export has enough data for it. Each card saves as a 1080x1920 image, the size of an Instagram story. An eye button replaces friends' names with initials before saving.
-- Years: the latest year in the export opens first; any other year with enough activity can be picked.
-- Official alternative: as of December 2026, Instagram has no built-in Wrapped that summarises a user's own activity for the year.
-- Demo: https://afterscroll.pages.dev/?demo plays a fictional year without an export.
-
-## What the cards show
-
-- Cover and the first message typed that year
-- Likes: every like, likes per day, the share that were reels
-- Clock: activity around 24 hours, the peak hour, how much happened between 10 PM and 4 AM
-- Year: likes, messages, saves and stories month by month; loudest month and busiest day
-- Creators: the account liked most and the next five
-- Hashtags in the feed versus in saved posts; search history
-- Stories watched (with an estimate for the full year when Instagram kept only a few weeks), stories liked, polls answered, comments
-- Inbox: messages as a day-by-day calendar, sent versus received
-- Number one chat and its share of the inbox; reply speed compared with that chat; longest streak
-- Most-sent emoji, most-used reaction, most-typed word; reels traded in DMs
-- Texting age: how old the user texts, guessed from about 30 typing habits and compared with the people they chat with
-- Stories and posts the user made; new follows versus new followers
-- Unfollows: how many accounts the user unfollowed and in which months (counts only, never names; Instagram's export does not list who unfollowed the user)
-- Saved songs
-- Instagram's ad-interest profile on the user, and what it missed
-- An Instagram personality type (for example Double Texter, 3 AM Scroller, Group Chat CEO, Professional Lurker), worked out from about 22 habits by a rule-based engine in the browser
-- A summary poster of the year
-
-## How to get the Instagram export
-
-1. In the Instagram app: profile, then the menu, then Settings and activity, then Meta Account (Accounts Centre on some phones), then Your information and permissions, then Export your information, then Create export. On a computer: https://accountscenter.instagram.com/info_and_permissions/dyi/
-2. Choose the Instagram profile, then Export to device.
-3. Before Start export, set Format to JSON, Date range to Last year (or a custom range, or All time), and Media quality to Low.
-4. Instagram takes from a few minutes to a day and sends a notification. Download the file within 4 days, then drop the zip on https://afterscroll.pages.dev/
-
-## Links
-
-- [Afterscroll](https://afterscroll.pages.dev/): the app, how it works, privacy and FAQ
-- [Demo year](https://afterscroll.pages.dev/?demo): a fictional year, no export needed
-- [Source code on GitHub](https://github.com/salmanfaraj06/afterscroll): README with every card and how the export is parsed
-- [Author: Salman Faraj](https://github.com/salmanfaraj06), also on [LinkedIn](https://www.linkedin.com/in/salmanfaraj/)
+- Privacy: zero third-party analytics, zero cookies, and zero external network requests during export processing or demo playback. All fonts and libraries are bundled locally.
+- Input: Instagram data export in JSON format (single ZIP, split ZIPs, or unzipped folder).
+- Safe to Share Mode: public sharing (saved PNG images and MP4 videos) defaults to Safe to Share Mode, redacting usernames, chat names, profile photos, private message quotes, search queries, post photos/captions, creator handles, and downloaded filenames unless the user explicitly opts in to include personal info.
+- Attribution: MIT License. Built upon Afterscroll by Salman Faraj (https://github.com/salmanfaraj06/afterscroll).

@@ -1,0 +1,37 @@
+/* ScrollBack design tokens foundation.
+   Maps existing palette/typography custom properties so current layouts remain intact
+   while establishing semantic --sb-* tokens for the upcoming full visual redesign. */
+
+:root {
+  /* Core palette */
+  --tomato: #ff4a1c;
+  --cobalt: #2233ff;
+  --yolk: #ffd23f;
+  --night: #101014;
+  --blush: #ffb8cc;
+  --forest: #0d4a37;
+  --paper: #f3efe6;
+  --mint: #a7f3c9;
+  --ink: #141011;
+
+  /* Typography */
+  --disp: 'Archivo Variable', 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --text: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
+
+  /* Semantic ScrollBack tokens */
+  --sb-surface-base: var(--night);
+  --sb-surface-paper: var(--paper);
+  --sb-ink-primary: var(--ink);
+  --sb-ink-inverse: var(--paper);
+  --sb-accent-primary: var(--tomato);
+  --sb-accent-secondary: var(--cobalt);
+  --sb-accent-highlight: var(--yolk);
+  --sb-accent-safe: var(--mint);
+  --sb-font-display: var(--disp);
+  --sb-font-body: var(--text);
+  --sb-radius-card: 24px;
+  --sb-radius-stage: 28px;
+  --sb-radius-pill: 999px;
+  --sb-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sb-ease-inout: cubic-bezier(0.76, 0, 0.24, 1);
+}

@@ -1,5 +1,5 @@
 {
-  "name": "afterscroll",
+  "name": "scrollback",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -10,8 +10,7 @@
     "check": "node scripts/check.mjs",
     "edge": "node scripts/edge.mjs",
     "audit": "node scripts/audit.mjs",
-    "population": "node scripts/population.mjs",
-    "deploy": "vite build && npx --yes wrangler pages deploy dist --project-name afterscroll --branch main"
+    "population": "node scripts/population.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -24,7 +23,5 @@
   "devDependencies": {
     "vite": "^6.0.5"
   },
-  "license": "MIT",
-  "repository": "github:salmanfaraj06/afterscroll",
-  "homepage": "https://afterscroll.pages.dev"
+  "license": "MIT"
 }

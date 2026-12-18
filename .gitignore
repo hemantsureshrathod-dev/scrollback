@@ -4,3 +4,6 @@ private
 .wrangler
 .DS_Store
 /brand/
+*.zip
+instagram-*/
+instagram-*.zip

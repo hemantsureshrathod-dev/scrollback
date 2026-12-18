@@ -18,9 +18,8 @@ const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const pct = (x) => `${Math.round(x * 100)}%`;
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
-const first = (name) => esc(String(name || '').trim().split(/\s+/)[0]);
+const first = (name) => String(name || '').trim().split(/\s+/)[0];
 const hour = (h) => (h === 0 ? '12 AM' : h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h - 12} PM`);
 const per = (n, days, unit) => { // "about 5 a week" in the unit that reads best
   const d = n / days;
@@ -88,8 +87,8 @@ export function measure(D) {
       say: () => `About ${Math.round(t.storyViews / viewDays)} stories watched a day. Whatever your friends posted, you saw it.` },
     { id: 'superfan', kind: 'what', value: loyal ? loyal.likes / Math.max(300, t.likes) : 0, bar: 0.04, // their share of all your likes n: loyal?.likes || 0, enough: 30,
       on: !!loyal && loyal.months >= Math.max(3, D.monthly.length * 0.75),
-      noun: 'Lowkey a Stan', stamp: loyal ? `@${esc(loyal.handle)}, ${loyal.months} months` : '',
-      say: () => `@${esc(loyal.handle)} had your loyalty: ${pct(loyal.likes / Math.max(1, t.likes))} of all your likes, spread over ${loyal.months} months.` },
+      noun: 'Lowkey a Stan', stamp: loyal ? `@${loyal.handle}, ${loyal.months} months` : '',
+      say: () => `@${loyal.handle} had your loyalty: ${pct(loyal.likes / Math.max(1, t.likes))} of all your likes, spread over ${loyal.months} months.` },
     { id: 'rising', kind: 'what', value: D.profile.newFollowers / Math.max(100, D.profile.newFollows), bar: 2, n: D.profile.newFollowers, enough: 200, on: D.profile.newFollowers >= 50,
       noun: 'Lowkey Famous', stamp: `+${fmt(D.profile.newFollowers)} followers`,
       say: () => `${plural(D.profile.newFollowers, 'new follower')}${D.profile.newFollows ? ` while you followed ${fmt(D.profile.newFollows)}` : ''}. People came looking for you.` },

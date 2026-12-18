@@ -522,15 +522,18 @@ export function summarize(raw, { year, tz }) {
   };
 }
 
+const SAFE_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
 // ---------- 4. photos, as object URLs (browser only) ----------
 export async function attachMedia(raw, D) {
   const urls = [];
   const url = async (uri) => {
+    if (!/\.(jpe?g|png|webp|gif)$/i.test(uri || '')) return null;
     const p = raw.src.resolve(uri);
     if (!p) return null;
     try {
       const blob = await raw.src.blob(p);
-      if (!blob) return null;
+      if (!blob || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return null;
       const u = URL.createObjectURL(blob);
       urls.push(u);
       return u;

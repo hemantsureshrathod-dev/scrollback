@@ -1,3 +1,3 @@
-export function track(event, parameters = {}) {
-  if (typeof window.gtag === 'function') window.gtag('event', event, parameters);
-}
+// Analytics and third-party tracking are disabled in ScrollBack.
+// Exported as a no-op to preserve module compatibility without sending telemetry.
+export function track() {}

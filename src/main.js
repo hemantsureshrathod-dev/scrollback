@@ -1,14 +1,15 @@
-// Afterscroll: landing → reading the export → ready → the story.
+// ScrollBack: landing → reading the export → ready → the story.
 // Everything happens in this tab; the export is never uploaded anywhere.
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/instrument-sans/index.css';
+import './styles/tokens.css';
 import './style.css';
 import { zipSource, fileSource, readDroppedEntries, makeSource } from './ingest/source.js';
 import { load, years as yearsOf, defaultYear, summarize, attachMedia } from './ingest/extract.js';
 import { derive, storyFor, fmt, esc } from './slides.js';
 import { play } from './player.js';
 import { demoYear } from './demo.js';
-import { CREDITS } from './credits.js';
+import { BRAND, publicShareUrl } from './config/brand.js';
 import { track } from './analytics.js';
 import { QUOTES } from './quotes.js';
 
@@ -35,6 +36,7 @@ const ERRORS = {
   unknown: "That doesn’t look like an Instagram export. Look for a zip named like <b>instagram-yourname-2026-…</b>.",
   thin: "There isn’t enough activity in this export to tell a story. An export with the date range set to <b>All time</b> works best.",
   zip: "That zip couldn’t be opened. It may still be downloading, or it got cut short: try downloading it again.",
+  limit: "One of the files inside that archive exceeded ScrollBack’s decompression safety limit. Make sure it’s a genuine Instagram JSON export with Media quality set to Low.",
   crash: 'Something went wrong while reading it. Try again, or download the export again.',
 };
 function fail(code) {
@@ -191,20 +193,16 @@ async function startDemo(startAt) {
 function cleanup() {
   stop?.(); stop = null;
   revokeMedia?.(); revokeMedia = null;
+  raw?.src?.close?.().catch?.(() => {});
   raw = null; D = null;
 }
 
 // ---------- credits ----------
 (function credits() {
-  const brand = CREDITS.brand?.url ? { label: `Follow ${CREDITS.brand.handle} on Instagram`, url: CREDITS.brand.url } : null;
-  const links = [brand, ...CREDITS.links].filter((l) => l && l.url);
-  const a = (l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`;
-  $('makerName').textContent = `Built by ${CREDITS.name}.`;
-  $('starLink').href = CREDITS.repo;
-  $('socials').innerHTML = links.map((l) => `<li>${a(l)}</li>`).join('');
-  $('footBy').innerHTML = `Built by ${esc(CREDITS.name)} · <a href="${esc(CREDITS.repo)}" target="_blank" rel="noopener">Source on GitHub</a>${brand ? ` · ${a({ label: CREDITS.brand.handle, url: CREDITS.brand.url })}` : ''}`;
-  $('codeLink').href = CREDITS.repo;
-  $('readyBy').innerHTML = `Afterscroll is open source. Like it? <a href="${esc(CREDITS.repo)}" target="_blank" rel="noopener">Star it on GitHub</a>.`;
+  const up = BRAND.upstream;
+  $('makerName').textContent = BRAND.creatorLine;
+  $('footBy').innerHTML = `${esc(BRAND.creatorLine)} ${esc(up.acknowledgment)} <a href="${esc(up.repo)}" target="_blank" rel="noopener noreferrer">Original repo</a> · <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>`;
+  $('readyBy').innerHTML = `${esc(BRAND.name)} runs 100% locally in your browser with zero tracking. <a href="/LICENSE.txt" target="_blank" rel="noopener">License &amp; attribution</a>.`;
 })();
 
 // ---------- the hero phone plays real cards from the demo year ----------
@@ -253,7 +251,7 @@ heroPhone();
 
 // ---------- spreading it ----------
 // Only the site's own address is shared. Nothing from anyone's export ever goes into these.
-const SHARE_TEXT = 'Instagram never made a Wrapped, so someone did. It reads your Instagram export on your own phone, nothing gets uploaded.';
+const SHARE_TEXT = `${BRAND.name} — ${BRAND.tagline} ${BRAND.description} Everything runs locally in your browser.`;
 function toast(msg) {
   const t = $('toast');
   t.textContent = msg;
@@ -262,33 +260,37 @@ function toast(msg) {
   toast.t = setTimeout(() => t.classList.remove('on'), 2200);
 }
 async function copyLink() {
-  try { await navigator.clipboard.writeText(CREDITS.site); toast('Link copied'); }
-  catch { toast(CREDITS.site); }
+  const url = publicShareUrl();
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  catch { toast(url); }
   track('site_shared', { method: 'copy' });
 }
 document.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = copyLink));
 document.querySelectorAll('[data-share]').forEach((b) => (b.onclick = async () => {
+  const url = publicShareUrl();
   if (navigator.share) {
-    try { await navigator.share({ title: 'Afterscroll', text: SHARE_TEXT, url: CREDITS.site }); track('site_shared', { method: 'sheet' }); }
+    try { await navigator.share({ title: BRAND.name, text: SHARE_TEXT, url }); track('site_shared', { method: 'sheet' }); }
     catch (e) { if (e.name !== 'AbortError') copyLink(); }
   } else copyLink();
 }));
-$('waLink').href = `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${CREDITS.site}`)}`;
-$('xLink').href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(CREDITS.site)}`;
+const shareSite = publicShareUrl();
+$('waLink').href = `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${shareSite}`.trim())}`;
+$('xLink').href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}${shareSite ? `&url=${encodeURIComponent(shareSite)}` : ''}`;
 $('waLink').onclick = () => track('site_shared', { method: 'whatsapp' });
 $('xLink').onclick = () => track('site_shared', { method: 'x' });
 
 // a calendar reminder for when the export is ready, made right here as a file
 $('remind').onclick = () => {
+  const url = publicShareUrl();
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(19, 0, 0, 0);
   const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Afterscroll//EN', 'BEGIN:VEVENT',
-    `UID:${Date.now()}@afterscroll`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(new Date(at.getTime() + 15 * 60000))}`,
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ScrollBack//EN', 'BEGIN:VEVENT',
+    `UID:${Date.now()}@scrollback`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(new Date(at.getTime() + 15 * 60000))}`,
     'SUMMARY:Download your Instagram export',
-    `DESCRIPTION:The download link expires 4 days after Instagram makes it. Then drop the zip on ${CREDITS.site}`,
-    `URL:${CREDITS.site}`, 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Download your Instagram export', 'END:VALARM',
+    `DESCRIPTION:The download link expires 4 days after Instagram makes it. Then drop the zip into ${BRAND.name}${url ? ` at ${url}` : ''}`,
+    ...(url ? [`URL:${url}`] : []), 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Download your Instagram export', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: 'afterscroll-reminder.ics' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })), download: 'scrollback-reminder.ics' });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   track('reminder_added');
@@ -305,13 +307,18 @@ $('remind').onclick = () => {
 })();
 
 // real quotes from src/quotes.js; the section stays hidden until there are some
+const safeHref = (u) => {
+  try { const p = new URL(u); return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : ''; } catch { return ''; }
+};
 if (QUOTES.length) {
-  $('quoteList').innerHTML = QUOTES.map((q) => `<li><blockquote>${esc(q.text)}</blockquote><cite>${q.url ? `<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.who)}</a>` : esc(q.who)}</cite></li>`).join('');
+  $('quoteList').innerHTML = QUOTES.map((q) => {
+    const href = q.url ? safeHref(q.url) : '';
+    return `<li><blockquote>${esc(q.text)}</blockquote><cite>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(q.who)}</a>` : esc(q.who)}</cite></li>`;
+  }).join('');
   $('quotes').hidden = false;
 }
 
 // deep links for trying things out: ?demo, ?demo&card=<card id>
-// (not ?s=: GA4 reads s as a site search; old ?s= links still work)
 const q = new URLSearchParams(location.search);
 if (q.has('demo')) startDemo(q.get('card') ?? q.get('s'));
 else if (import.meta.env.DEV && q.has('persona')) openPersona(q.get('persona'));
@@ -325,4 +332,4 @@ async function openPersona(id) {
 }
 
 // local testing hook: feed files in without the picker
-if (import.meta.env.DEV) window.__afterscrollApp = { open, openPersona, startDemo, startStory, ids: () => storyFor(D).map((s) => s.id), get D() { return D; } };
+if (import.meta.env.DEV) window.__scrollbackApp = { open, openPersona, startDemo, startStory, ids: () => storyFor(D).map((s) => s.id), get D() { return D; } };

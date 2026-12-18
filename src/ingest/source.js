@@ -48,22 +48,59 @@ export function makeSource(entries, names = []) {
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', mp4: 'video/mp4' };
 const mimeOf = (p) => MIME[p.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
+// Decompression safety caps: generous enough for multi-year legitimate exports,
+// while protecting the browser tab against malformed archives or ZIP bombs.
+const MAX_TEXT_ENTRY_BYTES = 150 * 1024 * 1024;   // 150 MB uncompressed per JSON/text entry
+const MAX_BLOB_ENTRY_BYTES = 100 * 1024 * 1024;   // 100 MB uncompressed per media entry
+const MAX_TOTAL_READ_BYTES = 1024 * 1024 * 1024;  // 1 GB cumulative decompressed read budget
+
+function limitError(message) {
+  return Object.assign(new Error(message), { code: 'limit' });
+}
+
 // zip files, read with zip.js: only the central directory is read up front
 export async function zipSource(files) {
   const { ZipReader, BlobReader, TextWriter, BlobWriter } = await import('@zip.js/zip.js');
   const entries = new Map();
+  const readers = [];
+  let bytesRead = 0;
+
+  const reserve = (size, maxEntry, label) => {
+    if (size > maxEntry) throw limitError(`Archive entry exceeds safety limit (${label}).`);
+    if (bytesRead + size > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
+  };
+  const commit = (size, maxEntry, label) => {
+    if (size > maxEntry) throw limitError(`Decompressed entry exceeds safety limit (${label}).`);
+    bytesRead += size;
+    if (bytesRead > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
+  };
+
   for (const f of files) {
     const reader = new ZipReader(new BlobReader(f));
+    readers.push(reader);
     const list = await reader.getEntries();
     for (const e of list) {
       if (e.directory) continue;
+      const reported = Number(e.uncompressedSize) || 0;
       entries.set(e.filename, {
-        text: () => e.getData(new TextWriter('utf-8')),
-        blob: () => e.getData(new BlobWriter(mimeOf(e.filename))),
+        async text() {
+          reserve(reported, MAX_TEXT_ENTRY_BYTES, e.filename);
+          const str = await e.getData(new TextWriter('utf-8'));
+          commit(str.length * 2, MAX_TEXT_ENTRY_BYTES * 2, e.filename);
+          return str;
+        },
+        async blob() {
+          reserve(reported, MAX_BLOB_ENTRY_BYTES, e.filename);
+          const b = await e.getData(new BlobWriter(mimeOf(e.filename)));
+          commit(b.size, MAX_BLOB_ENTRY_BYTES, e.filename);
+          return b;
+        },
       });
     }
   }
-  return makeSource(entries, files.map((f) => f.name));
+  const source = makeSource(entries, files.map((f) => f.name));
+  source.close = async () => { await Promise.allSettled(readers.map((r) => r.close())); };
+  return source;
 }
 
 // loose files with their folder paths (folder picker or a dropped folder)
