@@ -19,7 +19,7 @@ export const LANDING_COPY = {
       h1a: 'YOUR INSTAGRAM.',
       h1b: 'YOUR YEAR.',
       h1c: 'WRAPPED.',
-      lede: 'The reels you shared. The posts you loved. The moments you saved. Your entire Instagram year, turned into a story worth sharing.',
+      lede: 'The reels you shared. The posts you loved. The moments you saved. Your Instagram year, turned into a story worth sharing.',
       ctaPrimary: 'Get my Wrapped',
       ctaSecondary: 'Watch a demo',
       reassurance: 'No sign-in · Local processing · Chats optional',

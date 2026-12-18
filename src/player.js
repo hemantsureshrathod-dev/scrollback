@@ -743,6 +743,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     const restore = [];
     await Promise.all([...node.querySelectorAll('img')].map(async (im) => {
       if (!im.src || im.src.startsWith('data:')) return;
+      if (!im.src.startsWith('blob:') && !im.src.startsWith(`${location.origin}/`)) return;
       try {
         const b = await (await fetch(im.src)).blob();
         const url = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });

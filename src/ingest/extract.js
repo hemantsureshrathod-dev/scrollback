@@ -55,9 +55,12 @@ export function resolveAnalysisMode(mode) {
   return mode === ANALYSIS_MODES.FULL ? ANALYSIS_MODES.FULL : ANALYSIS_MODES.CONTENT_ONLY;
 }
 
-const MESSAGE_PATH_RE = /(^|\/)(messages|inbox|e2ee_cutover|message_requests|archived_threads|filtered_threads|secret_conversations|threads_and_replies|chat_history)\/|(?:^|\/)(message_\d+|autofill_information|secret_conversations)\.json$/i;
+const MESSAGE_PATH_RE = /(^|\/)(messages|inbox|direct|chat|chats|dm|dms|e2ee|e2ee_cutover|message_requests|archived_threads|filtered_threads|secret_conversations|threads_and_replies|chat_history)\/|(?:^|\/)(.*message.*|autofill_information|secret_conversations)\.json$/i;
 const MESSAGE_MEDIA_RE = /(^|\/)(messages|inbox|direct|e2ee_cutover)\/.*\.(jpe?g|png|webp|gif|mp4|mov|aac|m4a|mp3|ogg|opus|wav)$/i;
-export const isMessagePath = (p) => MESSAGE_PATH_RE.test(p || '') || MESSAGE_MEDIA_RE.test(p || '');
+export const isMessagePath = (p) => {
+  const norm = String(p || '').replace(/\\/g, '/').replace(/\/+/g, '/');
+  return MESSAGE_PATH_RE.test(norm) || MESSAGE_MEDIA_RE.test(norm);
+};
 
 const MESSAGE_FILE = /(^|\/)inbox\/[^/]+\/message_\d+\.json$/;
 

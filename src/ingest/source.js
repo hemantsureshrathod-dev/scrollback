@@ -11,8 +11,18 @@ export const MAX_BLOB_ENTRY_BYTES = 100 * 1024 * 1024;   // 100 MB uncompressed 
 export const MAX_TOTAL_READ_BYTES = 1024 * 1024 * 1024;  // 1 GB cumulative decompressed read budget
 export const MAX_ARCHIVE_ENTRIES = 250000;               // Protect tab against path-explosion ZIP bombs
 
-export function makeSource(entries, names = [], opts = {}) {
-  const paths = [...entries.keys()].filter((p) => !/(^|\/)(__MACOSX|\.DS_Store)/.test(p));
+function normalizeArchivePath(p) {
+  return String(p || '').replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\.\//, '');
+}
+
+export function makeSource(rawEntries, names = [], opts = {}) {
+  const entries = new Map();
+  for (const [rawPath, val] of rawEntries) {
+    const norm = normalizeArchivePath(rawPath);
+    if (!norm || /(^|\/)(__MACOSX|\.DS_Store)/.test(norm)) continue;
+    entries.set(norm, val);
+  }
+  const paths = [...entries.keys()];
   // Where the export starts inside the archive ("instagram-name-2026-12-09/…" or nothing)
   const roots = new Map();
   const byBase = new Map();
@@ -79,7 +89,7 @@ function encryptedError(label) {
 
 // Zip files read lazily from central directory via zip.js; never extracts unneeded media or skipped entries.
 export async function zipSource(files, { signal } = {}) {
-  const { ZipReader, BlobReader, TextWriter, BlobWriter } = await import('@zip.js/zip.js');
+  const { ZipReader, BlobReader, Writer } = await import('@zip.js/zip.js');
   const entries = new Map();
   const readers = [];
   let bytesRead = 0;
@@ -96,11 +106,51 @@ export async function zipSource(files, { signal } = {}) {
     if (size > maxEntry) throw limitError(`Archive entry exceeds safety limit (${label}).`);
     if (bytesRead + size > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
   };
-  const commit = (size, maxEntry, label) => {
-    if (size > maxEntry) throw limitError(`Decompressed entry exceeds safety limit (${label}).`);
-    bytesRead += size;
+  const spendStream = (delta, entrySoFar, maxEntry, label) => {
+    abortCheck();
+    if (entrySoFar > maxEntry) throw limitError(`Decompressed entry exceeds safety limit (${label}).`);
+    bytesRead += delta;
     if (bytesRead > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
   };
+
+  class BoundedTextWriter extends Writer {
+    constructor(maxBytes, label) {
+      super();
+      this.maxBytes = maxBytes;
+      this.label = label;
+      this.total = 0;
+      this.chunks = [];
+      this.dec = new TextDecoder('utf-8', { fatal: false });
+    }
+    async writeUint8Array(arr) {
+      this.total += arr.byteLength;
+      spendStream(arr.byteLength, this.total, this.maxBytes, this.label);
+      this.chunks.push(this.dec.decode(arr, { stream: true }));
+    }
+    async getData() {
+      this.chunks.push(this.dec.decode());
+      return this.chunks.join('');
+    }
+  }
+
+  class BoundedBlobWriter extends Writer {
+    constructor(mime, maxBytes, label) {
+      super();
+      this.mime = mime;
+      this.maxBytes = maxBytes;
+      this.label = label;
+      this.total = 0;
+      this.chunks = [];
+    }
+    async writeUint8Array(arr) {
+      this.total += arr.byteLength;
+      spendStream(arr.byteLength, this.total, this.maxBytes, this.label);
+      this.chunks.push(new Uint8Array(arr));
+    }
+    async getData() {
+      return new Blob(this.chunks, { type: this.mime });
+    }
+  }
 
   try {
     for (const f of files) {
@@ -119,9 +169,7 @@ export async function zipSource(files, { signal } = {}) {
             if (e.encrypted) throw encryptedError(e.filename);
             reserve(reported, MAX_TEXT_ENTRY_BYTES, e.filename);
             try {
-              const str = await e.getData(new TextWriter('utf-8'));
-              commit(str.length * 2, MAX_TEXT_ENTRY_BYTES * 2, e.filename);
-              return str;
+              return await e.getData(new BoundedTextWriter(MAX_TEXT_ENTRY_BYTES, e.filename));
             } catch (err) {
               if (/encrypt|password/i.test(String(err?.message))) throw encryptedError(e.filename);
               throw err;
@@ -131,9 +179,7 @@ export async function zipSource(files, { signal } = {}) {
             if (e.encrypted) throw encryptedError(e.filename);
             reserve(reported, MAX_BLOB_ENTRY_BYTES, e.filename);
             try {
-              const b = await e.getData(new BlobWriter(mimeOf(e.filename)));
-              commit(b.size, MAX_BLOB_ENTRY_BYTES, e.filename);
-              return b;
+              return await e.getData(new BoundedBlobWriter(mimeOf(e.filename), MAX_BLOB_ENTRY_BYTES, e.filename));
             } catch (err) {
               if (/encrypt|password/i.test(String(err?.message))) throw encryptedError(e.filename);
               throw err;
@@ -162,16 +208,22 @@ export async function zipSource(files, { signal } = {}) {
 export function fileSource(items) {
   const entries = new Map();
   let bytesRead = 0;
+  let totalEntries = 0;
   for (const { path, file } of items) {
+    if (++totalEntries > MAX_ARCHIVE_ENTRIES) {
+      throw limitError('Archive entry count exceeds safety limit.');
+    }
     entries.set(path, {
       text: async () => {
         if (file.size > MAX_TEXT_ENTRY_BYTES) throw limitError(`File exceeds safety limit (${path}).`);
+        if (bytesRead + file.size > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative read budget.');
         const s = await file.text();
-        bytesRead += s.length;
+        bytesRead += file.size;
         return s;
       },
       blob: async () => {
         if (file.size > MAX_BLOB_ENTRY_BYTES) throw limitError(`Media exceeds safety limit (${path}).`);
+        if (bytesRead + file.size > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative read budget.');
         bytesRead += file.size;
         return file;
       },
