@@ -9,15 +9,17 @@ Everything runs locally inside your browser tab: no server, no account, no third
 ## Key Features
 
 - **Bring your export any way.** Drop a JSON Instagram export zip, multiple split zips at once, or an unzipped folder.
-- **Zero tracking.** All Google Tag Manager / Google Analytics scripts, remote badges, and tracking beacons have been removed.
+- **Zero tracking.** All Google Tag Manager / Google Analytics scripts, Vercel/remote analytics, remote badges, and tracking beacons are absent.
+- **Content Only by default.** Skips private message entries before decompression unless you explicitly opt in to Full Experience.
 - **Safe to Share Mode (on by default for exports).** Saved PNG cards, summary posters, and MP4 videos redact usernames, chat names, profile photos, private message quotes, search queries, personal photos and captions, creator handles, locations, and downloaded filenames unless you explicitly opt in to include personal info.
-- **Story player & exports.** Tap-through 9:16 story cards in five chapters, 1080×1920 PNG export, and client-side WebCodecs H.264 MP4 highlight reel generation.
+- **Story player & exports.** Responsive 9:16 story cards across 3 visual editions and English/Hinglish, 1080×1920 PNG export, Web Share API support (`Share my Wrapped`), and client-side WebCodecs H.264 MP4 highlight reel generation.
+- **Static Vercel hosting ready.** Configured via `vercel.json` with strict CSP, HSTS, and static asset headers. See `docs/VERCEL_DEPLOYMENT.md`.
 - **Demo year.** Append `?demo` (or `?demo&card=clock`) to explore a fictional year with stock photos.
 
 ## Run Locally
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5180
 npm run build      # static site in dist/
 ```

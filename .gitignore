@@ -1,9 +1,13 @@
 node_modules
 dist
+.vercel
 private
 .wrangler
 .DS_Store
 /brand/
 *.zip
+*.log
+.env
+.env.*
 instagram-*/
 instagram-*.zip

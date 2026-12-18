@@ -1,16 +1,19 @@
 // Centralized ScrollBack brand, attribution, and public-URL configuration.
-// Keep publicUrl empty ('') until the final production domain is decided.
+// Keep publicUrl empty ('') until the final production domain is decided,
+// or set VITE_PUBLIC_URL at build time once Vercel assigns a production domain.
+
+const ENV_PUBLIC_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_PUBLIC_URL) || '';
 
 export const BRAND = {
   name: 'ScrollBack',
   slug: 'scrollback',
   edition: '2026 Edition',
   tagline: 'Your year. Beyond the feed.',
-  description: 'A privacy-first, personalized year-in-review experience built from your Instagram data.',
+  description: 'Discover your Instagram year through the posts you liked, creators you loved, moments you saved and more. Your year. Your data. Your choice.',
   creator: 'Hemant Rathod',
   creatorHandle: '@mindofhemant',
   creatorLine: 'Designed & developed by Hemant Rathod',
-  publicUrl: '',
+  publicUrl: ENV_PUBLIC_URL,
   upstream: {
     name: 'Afterscroll',
     author: 'Salman Faraj',
@@ -22,9 +25,6 @@ export const BRAND = {
 
 export function publicShareUrl() {
   if (BRAND.publicUrl) return BRAND.publicUrl;
-  if (typeof window !== 'undefined' && window.location) {
-    return `${window.location.origin}${window.location.pathname}`;
-  }
   return '';
 }
 

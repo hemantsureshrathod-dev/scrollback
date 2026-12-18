@@ -80,7 +80,7 @@ test('3. Required sections, accessibility landmarks, privacy dialog & export gui
   assert.ok(html.includes('name="analysisMode" value="content-only" checked'));
   assert.ok(html.includes('https://accountscenter.instagram.com/info_and_permissions/dyi/'));
   assert.ok(html.includes('https://help.instagram.com/181231772500920'));
-  assert.ok(html.includes('og-preview.svg') && ogSvg.includes('<svg'));
+  assert.ok(html.includes('og-preview.png') && ogSvg.includes('<svg'));
 });
 
 test('4. Zero tracking scripts, zero remote fonts, and zero overstated guarantees in landing markup', () => {
