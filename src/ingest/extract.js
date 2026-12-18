@@ -533,7 +533,12 @@ export async function attachMedia(raw, D) {
     if (!p) return null;
     try {
       const blob = await raw.src.blob(p);
-      if (!blob || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return null;
+      if (!blob || !blob.size || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return null;
+      if (typeof createImageBitmap === 'function') {
+        const bmp = await createImageBitmap(blob).catch(() => null);
+        if (!bmp) return null;
+        bmp.close();
+      }
       const u = URL.createObjectURL(blob);
       urls.push(u);
       return u;
