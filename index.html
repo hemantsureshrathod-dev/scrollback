@@ -223,7 +223,23 @@
                 <span class="wf-num">02</span>
                 <h3>Select your ZIP file.</h3>
               </header>
-              <p class="wf-copy">Once Instagram emails your download link (valid for 4 days), select your ZIP—or drop multiple split ZIPs or an unzipped folder below.</p>
+              <p class="wf-copy">Once Instagram emails your download link (valid for 4 days), choose what ScrollBack is allowed to read, then select your ZIP or unzipped folder.</p>
+              <div class="mode-picker" id="modePicker" role="radiogroup" aria-label="Analysis permission mode">
+                <label class="mode-opt">
+                  <input type="radio" name="analysisMode" value="content-only" checked />
+                  <div>
+                    <div class="mode-top"><strong id="mContTitle">Content Only</strong><span id="mContBadge">Recommended · Default</span></div>
+                    <p id="mContDesc">Discover your Instagram year without opening your private conversations. Reads likes, saves, searches, followers, stories, posts &amp; saved audio.</p>
+                  </div>
+                </label>
+                <label class="mode-opt">
+                  <input type="radio" name="analysisMode" value="full" />
+                  <div>
+                    <div class="mode-top"><strong id="mFullTitle">Full Experience</strong><span id="mFullBadge">Optional · Explicit choice</span></div>
+                    <p id="mFullDesc">Explore your complete Instagram year, including your conversations and messaging habits. Opt in only if you want DMs read locally.</p>
+                  </div>
+                </label>
+              </div>
               <div class="drop" id="drop" tabindex="0" role="region" aria-label="Instagram export file selector">
                 <div class="drop-in">
                   <div class="drop-badge" aria-hidden="true">LOCAL PROCESSING ONLY</div>
@@ -238,7 +254,7 @@
                 </div>
                 <p class="drop-err" id="err" role="alert" hidden></p>
               </div>
-              <p class="wf-note">Nothing is uploaded. Files are read directly in your browser tab using the local File API.</p>
+              <p class="wf-note" id="privBrief">No Instagram password needed · Private messages stay skipped unless you choose Full Experience · Safe to Share hides names &amp; photos on exports by default · Restart or close this tab to clear session data.</p>
             </article>
 
             <article class="wf-step">
@@ -355,7 +371,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
-          <p class="lic-sub">Bundled libraries: @zip.js/zip.js, html-to-image, modern-screenshot, mediabunny, @fontsource-variable/archivo, @fontsource-variable/instrument-sans. Demo photography from Unsplash (<a href="/demo/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>).</p>
+          <p class="lic-sub">Bundled libraries: @zip.js/zip.js, html-to-image, modern-screenshot, mediabunny. Bundled local fonts (SIL OFL 1.1): @fontsource-variable/bricolage-grotesque, @fontsource-variable/space-grotesk, @fontsource-variable/manrope, @fontsource/instrument-serif, @fontsource/ibm-plex-mono. Demo photography from Unsplash (<a href="/demo/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>).</p>
         </div>
       </dialog>
 
@@ -395,6 +411,10 @@ SOFTWARE.</pre>
           </div>
         </div>
         <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+        <div class="mode-bar" id="modeBar">
+          <span class="mode-state" id="modeState"></span>
+          <button type="button" class="sb-btn sm ghost" id="modeToggle"></button>
+        </div>
 
         <section class="studio-sec" aria-labelledby="edTitle">
           <div class="studio-row">

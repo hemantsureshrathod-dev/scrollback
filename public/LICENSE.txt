@@ -27,7 +27,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Third-Party Assets
-------------------
+Third-Party Assets & Fonts (SIL OFL 1.1)
+---------------------------------------
 - Bundled demo stock photography in /demo/ is sourced from Unsplash under the Unsplash License (see /demo/CREDITS.md).
-- Variable fonts (@fontsource-variable/archivo, @fontsource-variable/instrument-sans) and client-side libraries (@zip.js/zip.js, html-to-image, modern-screenshot, mediabunny) are bundled locally under their respective open-source licenses.
+- Client-side libraries (@zip.js/zip.js, html-to-image, modern-screenshot, mediabunny) are bundled locally under their respective open-source licenses.
+- Bundled local typefaces (licensed under the SIL Open Font License, Version 1.1):
+  * Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+  * Space Grotesk — Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+  * Manrope — Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+  * Instrument Serif — Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
+  * IBM Plex Mono — Copyright 2017 IBM Corp. All rights reserved.

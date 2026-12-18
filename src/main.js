@@ -1,11 +1,16 @@
 // ScrollBack: landing → reading the export → personalise studio → the story.
 // Everything happens in this tab; the export is never uploaded anywhere.
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource-variable/instrument-sans/index.css';
+import '@fontsource-variable/bricolage-grotesque/wdth.css';
+import '@fontsource-variable/space-grotesk/wght.css';
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles/tokens.css';
 import './style.css';
 import { zipSource, fileSource, readDroppedEntries, makeSource } from './ingest/source.js';
-import { load, years as yearsOf, defaultYear, summarize, attachMedia } from './ingest/extract.js';
+import { ANALYSIS_MODES, resolveAnalysisMode, load, years as yearsOf, defaultYear, summarize, attachMedia } from './ingest/extract.js';
 import { derive, repersonalise, storyFor, fmt, esc } from './slides.js';
 import { play } from './player.js';
 import { demoYear } from './demo.js';
@@ -27,7 +32,9 @@ let D = null;            // the year being shown
 let revokeMedia = null;
 let stop = null;
 let readyYears = [];
+let lastInput = null;    // retained in memory only for clean reprocessing if switching Content Only <-> Full Experience
 let prefs = {
+  mode: resolveAnalysisMode(q.get('mode') || ANALYSIS_MODES.CONTENT_ONLY),
   theme: resolveTheme(q.get('theme') || DEFAULT_THEME_ID).id,
   lang: resolveLang(q.get('lang') || 'en'),
   poster: null,          // { layout, metrics }
@@ -44,16 +51,29 @@ function show(name) {
 function applyLandingLang() {
   const UI = tDict(prefs.lang).ui;
   const UP = UI.upload;
+  const AN = UI.analysis;
   if ($('dropTitle')) $('dropTitle').textContent = UP.dropTitle;
   if ($('dropHint')) $('dropHint').textContent = UP.dropHint;
   if ($('pick')) $('pick').textContent = UP.pickZip;
   if ($('pickDir')) $('pickDir').textContent = UP.pickDir;
+  if ($('mContTitle')) $('mContTitle').textContent = AN.contentTitle;
+  if ($('mContBadge')) $('mContBadge').textContent = AN.contentBadge;
+  if ($('mContDesc')) $('mContDesc').textContent = AN.contentDesc;
+  if ($('mFullTitle')) $('mFullTitle').textContent = AN.fullTitle;
+  if ($('mFullBadge')) $('mFullBadge').textContent = AN.fullBadge;
+  if ($('mFullDesc')) $('mFullDesc').textContent = AN.fullDesc;
   if ($('privH')) $('privH').innerHTML = prefs.lang === 'hi' ? 'Tumhari yaadein <em>sirf tumhari hain.</em>' : 'Your memories <em>belong to you.</em>';
   if ($('langNav')) {
     $('langNav').textContent = prefs.lang === 'hi' ? 'HI / EN' : 'EN / HI';
     $('langNav').setAttribute('aria-pressed', String(prefs.lang === 'hi'));
   }
 }
+document.querySelectorAll('input[name="analysisMode"]').forEach((r) => {
+  r.checked = r.value === prefs.mode;
+  r.addEventListener('change', () => {
+    if (r.checked) prefs.mode = resolveAnalysisMode(r.value);
+  });
+});
 $('langNav')?.addEventListener('click', () => {
   prefs.lang = prefs.lang === 'en' ? 'hi' : 'en';
   applyLandingLang();
@@ -87,7 +107,7 @@ document.querySelectorAll('[data-demo]').forEach((b) => (b.onclick = () => { tra
 new IntersectionObserver(([e]) => $('ltop')?.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.top < 0))
   .observe(document.querySelector('.hero-cta'));
 document.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'tile' }); startDemo(b.dataset.card); }));
-$('restart').onclick = () => { cleanup(); prefs.sequence = null; prefs.poster = null; show('landing'); };
+$('restart').onclick = () => { cleanup(true); prefs.sequence = null; prefs.poster = null; show('landing'); };
 
 const licDlg = $('licensesDlg');
 $('openLicenses')?.addEventListener('click', () => licDlg?.showModal());
@@ -123,8 +143,12 @@ function progressUI() {
   };
 }
 
-async function open({ files, items, source }) {
-  cleanup();
+async function open({ files, items, source, analysisMode } = {}) {
+  const mode = resolveAnalysisMode(analysisMode ?? prefs.mode);
+  prefs.mode = mode;
+  document.querySelectorAll('input[name="analysisMode"]').forEach((r) => { r.checked = r.value === mode; });
+  cleanup(false);
+  lastInput = { files, items, source };
   prefs.sequence = null;
   prefs.poster = null;
   $('err').hidden = true;
@@ -145,11 +169,16 @@ async function open({ files, items, source }) {
     raw = await load(src, ({ step: s, done, total }) => {
       if (s === 'files') step('files', '', done / total);
       if (s === 'messages') step('messages', total ? `${fmt(done)} of ${fmt(total)}` : '', done / Math.max(1, total));
-    });
+    }, { analysisMode: mode });
+    if (mode === ANALYSIS_MODES.CONTENT_ONLY) {
+      step('messages', prefs.lang === 'hi' ? 'Skipped (Content Only)' : 'Skipped (Content Only)', 1);
+    }
     step('count');
     await new Promise((r) => setTimeout(r, 30));
     const ys = yearsOf(raw, tz).filter((y) => y.n >= 20);
-    if (!ys.length) return fail('thin');
+    if (!ys.length) {
+      return fail(mode === ANALYSIS_MODES.CONTENT_ONLY && raw.skippedMessages > 0 ? 'messagesOnly' : 'thin');
+    }
     await pickYear(defaultYear(raw, tz));
     step('photos', '', 1);
     ready(ys.map((y) => y.year));
@@ -162,7 +191,7 @@ async function open({ files, items, source }) {
 
 async function pickYear(year) {
   revokeMedia?.();
-  const data = summarize(raw, { year, tz });
+  const data = summarize(raw, { year, tz, analysisMode: prefs.mode });
   revokeMedia = await attachMedia(raw, data);
   D = derive(data, { lang: prefs.lang, poster: prefs.poster });
 }
@@ -190,6 +219,12 @@ function syncStudioText() {
   $('restart').textContent = UI.changeExport;
   $('edTitle').textContent = UI.chooseEdition;
   $('edSub').textContent = UI.studioSub;
+  if ($('modeState') && $('modeToggle')) {
+    const AN = UI.analysis;
+    const isFull = prefs.mode === ANALYSIS_MODES.FULL;
+    $('modeState').textContent = isFull ? AN.activeFull : AN.activeContent;
+    $('modeToggle').textContent = isFull ? AN.btnContent : AN.btnFull;
+  }
   $('seqTitle').textContent = UI.customiseSequence;
   $('seqNote').textContent = UI.customiseSequenceNote;
   $('seqRestore').textContent = UI.restoreDefault;
@@ -279,6 +314,34 @@ function ready(years = []) {
     prefs.sequence = null;
     syncStudioText();
   };
+  if ($('modeToggle')) {
+    $('modeToggle').onclick = async () => {
+      const AN = tDict(prefs.lang).ui.analysis;
+      if (prefs.mode === ANALYSIS_MODES.CONTENT_ONLY) {
+        if (!D.demo && !window.confirm(AN.switchToFull)) return;
+        if (D.demo) {
+          prefs.mode = ANALYSIS_MODES.FULL;
+          prefs.sequence = null;
+          D = derive(demoYear('full'), { lang: prefs.lang, poster: prefs.poster });
+          ready([]);
+        } else if (lastInput) {
+          await open({ ...lastInput, analysisMode: ANALYSIS_MODES.FULL });
+        }
+      } else {
+        // Discarding Full Experience message data completely and returning to Content Only
+        prefs.mode = ANALYSIS_MODES.CONTENT_ONLY;
+        prefs.sequence = null;
+        if (D.demo) {
+          D = derive(demoYear('content-only'), { lang: prefs.lang, poster: prefs.poster });
+          toast(AN.switchToContent);
+          ready([]);
+        } else if (lastInput) {
+          await open({ ...lastInput, analysisMode: ANALYSIS_MODES.CONTENT_ONLY });
+          toast(AN.switchToContent);
+        }
+      }
+    };
+  }
   syncStudioText();
   $('play').onclick = () => startStory();
   $('play').focus({ preventScroll: true });
@@ -435,19 +498,22 @@ function exitStory() {
 let landingY = 0;
 async function startDemo(startAt) {
   landingY = screens.landing.hidden ? 0 : scrollY;
-  cleanup();
+  cleanup(true);
   prefs.sequence = null;
   prefs.poster = null;
-  const year = import.meta.env.DEV && q.get('demo') === 'lk' ? (await import('./dev/lankaDemo.js')).lankaYear() : demoYear();
+  // Opening a direct tile preview uses full synthetic showcase if a DM card is requested; Studio honors user mode.
+  const mode = startAt ? ANALYSIS_MODES.FULL : prefs.mode;
+  const year = import.meta.env.DEV && q.get('demo') === 'lk' ? (await import('./dev/lankaDemo.js')).lankaYear() : demoYear(mode);
   D = derive(year, { lang: prefs.lang, poster: prefs.poster });
   if (startAt) startStory(startAt);
   else ready([]);
 }
-function cleanup() {
+function cleanup(clearInput = true) {
   stop?.(); stop = null;
   revokeMedia?.(); revokeMedia = null;
   raw?.src?.close?.().catch?.(() => {});
   raw = null; D = null;
+  if (clearInput) lastInput = null;
 }
 
 // ---------- credits ----------

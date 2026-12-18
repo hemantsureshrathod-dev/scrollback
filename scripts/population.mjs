@@ -22,7 +22,7 @@ for (let k = 0; k < N; k++) {
     silentDays: r() < 0.2 ? 0.5 + r() * 0.45 : r() * 0.1, music: 0, searches: 0, ads: 0,
   };
   try {
-    const raw = await load(makeSource(fakeExport(spec), ['x']));
+    const raw = await load(makeSource(fakeExport(spec), ['x']), undefined, { analysisMode: 'full' });
     const D = derive(summarize(raw, { year: defaultYear(raw, 'UTC'), tz: 'UTC' }));
     { const k = D.archetype.name + (D.archetype.also ? ' + ' + D.archetype.also : ''); names.set(k, (names.get(k) || 0) + 1); }
     nouns.set(D.archetype.noun, (nouns.get(D.archetype.noun) || 0) + 1);

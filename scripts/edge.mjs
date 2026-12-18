@@ -15,7 +15,7 @@ for (const [id, spec] of Object.entries(PERSONAS)) {
   let line;
   try {
     const files = fakeExport(spec);
-    const raw = await load(makeSource(files, [...files.keys()].slice(0, 1)));
+    const raw = await load(makeSource(files, [...files.keys()].slice(0, 1)), undefined, { analysisMode: 'full' });
     const ys = years(raw, 'UTC').filter((y) => y.n >= 20);
     if (!ys.length) { console.log(`${id.padEnd(22)} → no year with 20+ events: the app says "not enough activity" (expected for empty exports)`); continue; }
     const D = derive(summarize(raw, { year: defaultYear(raw, 'UTC'), tz: 'UTC' }));
@@ -44,7 +44,7 @@ for (const [id, spec] of Object.entries(PERSONAS)) {
   const files = new Map([['x/personal_information/personal_information/personal_information.json', { text: async () => JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'me' }, Name: { value: 'Me' } } }] }) }],
     ['x/your_instagram_activity/messages/inbox/ana_1/message_1.json',
     { text: async () => JSON.stringify({ title: 'Ana', participants: [{ name: 'Ana' }, { name: 'Me' }], messages: msgs.reverse() }) }]]);
-  const D = derive(summarize(await load(makeSource(files)), { year: 2026, tz: 'UTC' }));
+  const D = derive(summarize(await load(makeSource(files), undefined, { analysisMode: 'full' }), { year: 2026, tz: 'UTC' }));
   const c = D.replyChat;
   const want = [[c?.replyMe, 2 * 6e4], [c?.replyThem, 30 * 6e4], [c?.nReplyMe, 34], [D.starts.mine, 34], [D.starts.all, 35], [D.streak?.days, 34], [D.threads[0].total, 103], [D.funniest?.laughs, 68]];
   const bad = want.filter(([got, exp]) => got !== exp);

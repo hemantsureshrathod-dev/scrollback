@@ -46,6 +46,19 @@ const FILES = {
   places: F('locations_of_interest\\.json'),
   links: F('link_history\\.json'),
 };
+export const ANALYSIS_MODES = {
+  CONTENT_ONLY: 'content-only',
+  FULL: 'full',
+};
+
+export function resolveAnalysisMode(mode) {
+  return mode === ANALYSIS_MODES.FULL ? ANALYSIS_MODES.FULL : ANALYSIS_MODES.CONTENT_ONLY;
+}
+
+const MESSAGE_PATH_RE = /(^|\/)(messages|inbox|e2ee_cutover|message_requests|archived_threads|filtered_threads|secret_conversations|threads_and_replies|chat_history)\/|(?:^|\/)(message_\d+|autofill_information|secret_conversations)\.json$/i;
+const MESSAGE_MEDIA_RE = /(^|\/)(messages|inbox|direct|e2ee_cutover)\/.*\.(jpe?g|png|webp|gif|mp4|mov|aac|m4a|mp3|ogg|opus|wav)$/i;
+export const isMessagePath = (p) => MESSAGE_PATH_RE.test(p || '') || MESSAGE_MEDIA_RE.test(p || '');
+
 const MESSAGE_FILE = /(^|\/)inbox\/[^/]+\/message_\d+\.json$/;
 
 // short-retention logs: Instagram keeps only a few weeks of these
@@ -143,21 +156,34 @@ const WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------- 1. read the files ----------
-export async function load(src, progress = () => {}) {
+export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_MODES.CONTENT_ONLY } = {}) {
+  const mode = resolveAnalysisMode(analysisMode);
+  const allowMessages = mode === ANALYSIS_MODES.FULL;
   const json = src.paths.filter((p) => p.endsWith('.json'));
   if (!json.length) {
     if (src.paths.some((p) => p.endsWith('.html'))) throw new ExportError('html', 'This export is in HTML format.');
     throw new ExportError('empty', 'No Instagram data found in this file.');
   }
-  const known = Object.values(FILES).some((pats) => src.find(pats, NOT_HERE).length) || json.some((p) => MESSAGE_FILE.test(p));
-  if (!known) throw new ExportError('unknown', "This doesn't look like an Instagram export.");
+  const skippedMessagePaths = json.filter((p) => isMessagePath(p));
+  const nonMessageKnown = Object.values(FILES).some((pats) => src.find(pats, NOT_HERE).some((p) => !isMessagePath(p)));
+  const messageKnown = skippedMessagePaths.length > 0 || json.some((p) => MESSAGE_FILE.test(p));
+  if (!nonMessageKnown && !messageKnown) throw new ExportError('unknown', "This doesn't look like an Instagram export.");
 
-  const raw = { names: src.names, root: src.root, src };
+  const raw = {
+    names: src.names,
+    root: src.root,
+    src,
+    analysisMode: mode,
+    skippedMessages: allowMessages ? 0 : skippedMessagePaths.length,
+    threads: [],
+    me: '',
+  };
   const keys = Object.keys(FILES);
   let k = 0;
   for (const key of keys) {
     progress({ step: 'files', done: k++, total: keys.length });
-    const paths = src.find(FILES[key], NOT_HERE);
+    // Conservative boundary: non-message lookups exclude message paths in Content Only mode.
+    const paths = src.find(FILES[key], NOT_HERE).filter((p) => allowMessages || !isMessagePath(p));
     if (key === 'profile' || key === 'adCategories' || key === 'places') {
       raw[key] = paths.length ? await src.json(paths[0]) : null;
     } else {
@@ -169,41 +195,42 @@ export async function load(src, progress = () => {}) {
     await tick();
   }
 
-  // messages: one folder per conversation, split into message_1.json, message_2.json…
-  const byThread = new Map();
-  for (const p of json) if (MESSAGE_FILE.test(p) && !NOT_HERE.test(p)) {
-    const dir = p.slice(0, p.lastIndexOf('/'));
-    if (!byThread.has(dir)) byThread.set(dir, []);
-    byThread.get(dir).push(p);
-  }
-  raw.threads = [];
-  let t = 0;
-  for (const files of byThread.values()) {
-    if (t % 8 === 0) { progress({ step: 'messages', done: t, total: byThread.size }); await tick(); }
-    t++;
-    const th = { title: '', participants: [], messages: [] };
-    for (const p of files.sort()) {
-      const d = await src.json(p);
-      if (!d) continue;
-      th.title = clean(d.title) || th.title;
-      if (d.participants?.length) th.participants = d.participants.map((x) => clean(x.name));
-      for (const m of d.messages || []) {
-        const link = m.share?.link || '';
-        th.messages.push({
-          t: ms(m.timestamp_ms || m.timestamp || 0),
-          s: clean(m.sender_name),
-          c: fix(m.content || ''),
-          reel: link.includes('/reel'),
-          audio: !!m.audio_files?.length,
-          photo: !!m.photos?.length,
-          att: !!(m.photos || m.videos || m.audio_files || m.sticker || m.gifs || m.share),
-          r: m.reactions?.map((x) => [fix(x.actor || ''), fix(x.reaction || '')]),
-        });
-      }
+  // Messages are only read, parsed, or decoded after explicit Full Experience opt-in.
+  if (allowMessages) {
+    const byThread = new Map();
+    for (const p of json) if (MESSAGE_FILE.test(p) && !NOT_HERE.test(p)) {
+      const dir = p.slice(0, p.lastIndexOf('/'));
+      if (!byThread.has(dir)) byThread.set(dir, []);
+      byThread.get(dir).push(p);
     }
-    if (th.messages.length) raw.threads.push(th);
+    let t = 0;
+    for (const files of byThread.values()) {
+      if (t % 8 === 0) { progress({ step: 'messages', done: t, total: byThread.size }); await tick(); }
+      t++;
+      const th = { title: '', participants: [], messages: [] };
+      for (const p of files.sort()) {
+        const d = await src.json(p);
+        if (!d) continue;
+        th.title = clean(d.title) || th.title;
+        if (d.participants?.length) th.participants = d.participants.map((x) => clean(x.name));
+        for (const m of d.messages || []) {
+          const link = m.share?.link || '';
+          th.messages.push({
+            t: ms(m.timestamp_ms || m.timestamp || 0),
+            s: clean(m.sender_name),
+            c: fix(m.content || ''),
+            reel: link.includes('/reel'),
+            audio: !!m.audio_files?.length,
+            photo: !!m.photos?.length,
+            att: !!(m.photos || m.videos || m.audio_files || m.sticker || m.gifs || m.share),
+            r: m.reactions?.map((x) => [fix(x.actor || ''), fix(x.reaction || '')]),
+          });
+        }
+      }
+      if (th.messages.length) raw.threads.push(th);
+    }
+    progress({ step: 'messages', done: byThread.size, total: byThread.size });
   }
-  progress({ step: 'messages', done: byThread.size, total: byThread.size });
 
   // who "you" are in chats: the profile name if it shows up, otherwise whoever is in the most chats
   const pu = raw.profile?.profile_user?.[0];
@@ -211,10 +238,12 @@ export async function load(src, progress = () => {}) {
   raw.fullName = clean(pu?.string_map_data?.Name?.value);
   raw.bio = fix(pu?.string_map_data?.Bio?.value || '');
   raw.avatarUri = pu?.media_map_data?.['Profile Photo']?.uri || null;
-  const seen = new Counter();
-  for (const th of raw.threads) for (const n of new Set(th.participants)) seen.add(n);
-  const most = seen.top(1)[0];
-  raw.me = raw.fullName && (seen.get(raw.fullName) || 0) >= (most?.count || 0) * 0.5 ? raw.fullName : most?.handle || raw.fullName;
+  if (allowMessages) {
+    const seen = new Counter();
+    for (const th of raw.threads) for (const n of new Set(th.participants)) seen.add(n);
+    const most = seen.top(1)[0];
+    raw.me = raw.fullName && (seen.get(raw.fullName) || 0) >= (most?.count || 0) * 0.5 ? raw.fullName : most?.handle || raw.fullName;
+  }
 
   // when the export was made: from the folder or file name, else the newest thing in it
   const named = /(\d{4})-(\d{2})-(\d{2})/.exec(`${src.root} ${src.names.join(' ')}`);
@@ -249,7 +278,9 @@ export function defaultYear(raw, tz) {
 }
 
 // ---------- 3. summarise one year ----------
-export function summarize(raw, { year, tz }) {
+export function summarize(raw, { year, tz, analysisMode } = {}) {
+  const mode = resolveAnalysisMode(analysisMode || raw.analysisMode);
+  const allowMessages = mode === ANALYSIS_MODES.FULL;
   const clock = makeClock(tz);
   const inYear = (t) => t > 0 && clock(t).y === year;
   const ex = clock(raw.exportedAt);
@@ -355,7 +386,8 @@ export function summarize(raw, { year, tz }) {
   // messages
   const me = raw.me;
   const skip = new Set();
-  for (const th of raw.threads) for (const n of th.participants) for (const w of n.toLocaleLowerCase().split(/[^\p{L}]+/u)) if (w.length > 2) skip.add(w);
+  const threadsInput = allowMessages ? (raw.threads || []) : [];
+  for (const th of threadsInput) for (const n of th.participants) for (const w of n.toLocaleLowerCase().split(/[^\p{L}]+/u)) if (w.length > 2) skip.add(w);
   const threads = [];
   let dmSent = 0, dmRecv = 0, reelsOut = 0, reelsIn = 0, voiceNotes = 0, photosSent = 0, laughs = 0, lateNight = 0;
   const myEmoji = new Counter(), myWords = new Counter(), myReactions = new Counter(), dmDay = new Counter();
@@ -375,7 +407,7 @@ export function summarize(raw, { year, tz }) {
 
   // Effective reporting window within the selected year across all recorded DMs.
   let minYearDi = Infinity, maxYearDi = -Infinity;
-  for (const th of raw.threads) {
+  for (const th of threadsInput) {
     for (const m of th.messages) {
       if (!inYear(m.t)) continue;
       const c = clock(m.t);
@@ -393,7 +425,7 @@ export function summarize(raw, { year, tz }) {
   const qWords = [new Map(), new Map(), new Map(), new Map()];
   let midnightPerson = null, reelPartner = null, wentQuiet = null, unexpected = null, comeback = null;
 
-  for (const th of raw.threads) {
+  for (const th of threadsInput) {
     const s = { sent: 0, received: 0, reels: 0, reelsSent: 0, reelsRecv: 0, lateSent: 0, lateRecv: 0, months: new Set(), lateMonths: new Set() };
     const replyMe = [], replyThem = [];
     const name = th.title || 'Instagram user', group = new Set(th.participants).size > 2;
@@ -603,6 +635,8 @@ export function summarize(raw, { year, tz }) {
 
   return {
     year, tz,
+    analysisMode: mode,
+    hasSkippedMessages: !allowMessages && (raw.skippedMessages || 0) > 0,
     days,
     partialLast: current && ex.d < 28,
     profile: {
@@ -674,7 +708,7 @@ export async function attachMedia(raw, D) {
   const url = async (uri) => {
     if (!/\.(jpe?g|png|webp|gif)$/i.test(uri || '')) return null;
     const p = raw.src.resolve(uri);
-    if (!p) return null;
+    if (!p || (raw.analysisMode !== ANALYSIS_MODES.FULL && isMessagePath(p))) return null;
     try {
       const blob = await raw.src.blob(p);
       if (!blob || !blob.size || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return null;

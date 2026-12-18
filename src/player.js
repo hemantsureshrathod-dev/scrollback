@@ -9,6 +9,26 @@ import { redactData, safeFileStem } from './privacy/redact.js';
 
 const SITE = watermarkLabel();
 
+const FONT_SPECS = [
+  '800 96px "Bricolage Grotesque Variable"',
+  '700 96px "Space Grotesk Variable"',
+  '500 16px "Manrope Variable"',
+  '700 16px "Manrope Variable"',
+  '400 32px "Instrument Serif"',
+  '400 italic 32px "Instrument Serif"',
+  '500 14px "IBM Plex Mono"',
+  '600 14px "IBM Plex Mono"',
+];
+let fontsReadyPromise = null;
+export function ensureFontsReady() {
+  if (!fontsReadyPromise) {
+    fontsReadyPromise = Promise.all(FONT_SPECS.map((f) => document.fonts.load(f).catch(() => null)))
+      .then(() => document.fonts.ready)
+      .catch(() => undefined);
+  }
+  return fontsReadyPromise;
+}
+
 // the real clock; the video recorder (reel.js) passes its own so it can step time frame by frame
 const REAL = {
   now: () => performance.now(),
@@ -697,7 +717,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
   }
   async function exportImage(node, name) {
     const { toBlob } = await import('html-to-image');
-    await document.fonts.ready;
+    await ensureFontsReady();
     // Safari drops <img> pixels from html-to-image's first pass: inline every image as a data URL,
     // wait for it to decode, and render twice (the first pass only warms Safari's image cache).
     const restore = [];
@@ -748,7 +768,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     });
     try {
       stopRig.go(0);
-      await document.fonts.ready;
+      await ensureFontsReady();
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await new Promise((r) => setTimeout(r, 30));
       const rigSlide = rigHost.lastElementChild;
@@ -906,12 +926,10 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
 
   if (!mini) window.__scrollback = { go, slides: slides.map((s) => s.id) }; // debug hook for layout checks
 
-  // preload images and fonts, then start
+  // preload images and bundled local OFL fonts, then start
   if (autoStart) {
     [D.profile.avatar, ...D.storyMedia.map((s) => s.src), ...D.posts.flatMap((p) => p.images)].filter(Boolean).forEach((src) => { const im = new Image(); im.src = src; });
-    Promise.all(['900 100px "Archivo Variable"', '800 100px "Archivo Variable"', '500 16px "Instrument Sans Variable"', '700 16px "Instrument Sans Variable"'].map((f) => document.fonts.load(f).catch(() => null)))
-      .then(() => document.fonts.ready)
-      .then(() => { if (!life.signal.aborted) go(Math.max(0, slides.findIndex((s) => s.id === start))); });
+    ensureFontsReady().then(() => { if (!life.signal.aborted) go(Math.max(0, slides.findIndex((s) => s.id === start))); });
   }
 
   function stop() {

@@ -18,7 +18,7 @@ const walk = (d) => readdirSync(d).forEach((n) => {
 walk(dir);
 
 const t0 = performance.now();
-const raw = await load(makeSource(entries, [dir]));
+const raw = await load(makeSource(entries, [dir]), undefined, { analysisMode: 'full' });
 const year = +y || defaultYear(raw, tz);
 const D = summarize(raw, { year, tz });
 console.log(`read ${entries.size} files in ${Math.round(performance.now() - t0)} ms · you are "${raw.me}" · years`, years(raw, tz).slice(0, 4), '· showing', year, tz);

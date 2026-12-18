@@ -102,6 +102,7 @@ test('4. Dynamic Hinglish switching & sparse/long-text export resilience', () =>
   };
   const sparseRaw = {
     me: 'hemant', username: 'hemant_sparse', fullName: 'Hemant', bio: '',
+    analysisMode: 'full',
     exportedAt: Date.UTC(2026, 11, 31, 12, 0),
     threads: [longThread],
     liked: [], watched: [], saved: [], comments: [], likedComments: [],
@@ -113,7 +114,7 @@ test('4. Dynamic Hinglish switching & sparse/long-text export resilience', () =>
   const sum = summarize(sparseRaw, { year: 2026, tz: 'Asia/Kolkata' });
   const Den = derive(sum, { lang: 'en' });
   const Dhi = repersonalise(Den, { lang: 'hi' });
-  assert.notEqual(Den.letter.greeting, Dhi.letter.greeting);
+  assert.notEqual(Den.letter.paragraphs[0], Dhi.letter.paragraphs[0]);
   assert.ok(Dhi.midnightPerson?.name === longThread.title); // Source names untouched by translation!
   const avail = availablePosterMetrics(Dhi, 'hi');
   assert.ok(!avail.some((m) => m.id === 'posts' || m.id === 'topCreator'));

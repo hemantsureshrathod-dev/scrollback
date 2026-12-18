@@ -760,11 +760,15 @@ export const slides = [
     needs: (D) => D.adClean.length >= 3,
     html: (D) => {
       const hi = D._lang === 'hi';
+      const topLiked = D.creators?.liked?.[0];
+      const topTag = D.tags?.feed?.[0];
       const missed = [
         D.top && D.topShare >= 0.05 ? `${hi ? 'ek chat jismein' : 'a chat holding'} <span class="mark">${pct(D.topShare)}</span> ${hi ? 'baatein huin' : 'of your messages'}` : '',
         D.emoji.dm[0]?.count >= 10 ? `<span class="mark">${fmt(D.emoji.dm[0].count)} ${esc(D.emoji.dm[0].e)}</span>` : '',
         D.words[0] ? `${hi ? 'sabse khas shabd:' : 'your top word:'} <span class="mark">${esc(D.words[0].w)}</span>` : '',
-      ].filter(Boolean);
+        (!D.top && topLiked) ? `${hi ? 'top creator:' : 'your #1 liked creator:'} <span class="mark">@${esc(topLiked.handle)}</span>` : '',
+        (!D.top && topTag) ? `${hi ? 'sabse tez topic:' : 'your top feed topic:'} <span class="mark">#${esc(topTag.tag)}</span>` : '',
+      ].filter(Boolean).slice(0, 3);
       const seen = [D.places.length ? `${D.places.length} location${D.places.length === 1 ? '' : 's'}` : '', D.totals.adsSeen ? `${fmt(D.totals.adsSeen)} ads in ${D.windows.adsSeen?.days || D.days} days` : ''].filter(Boolean);
       return `
       <div class="card-rule" data-a><span>18 · CLASSIFIED FILE</span><span>AD INTEREST EXPORT</span></div>
@@ -855,9 +859,8 @@ export const slides = [
         <div class="letter-head"><span class="letter-stamp">${D.year}</span><p class="letter-dear">${esc(L.greeting)}</p></div>
         <div class="letter-body">${L.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
         <footer class="letter-foot">
-          <p>${esc(L.closing[0])}</p>
-          <p>${esc(L.closing[1])}</p>
-          <span class="letter-sig">${esc(L.closing[2])}</span>
+          ${L.closing.slice(0, -1).map((line) => `<p>${esc(line)}</p>`).join('')}
+          <span class="letter-sig">${esc(L.closing.at(-1) || 'ScrollBack.')}</span>
         </footer>
       </article>`;
     },

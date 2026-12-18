@@ -24,11 +24,12 @@
   --forest: var(--sb-charcoal);
   --mint: var(--sb-ivory);
 
-  /* Typography (local/system only — zero remote font requests) */
-  --disp: 'Archivo Variable', 'Helvetica Neue', 'Helvetica', 'Arial', system-ui, sans-serif;
-  --text: 'Instrument Sans Variable', 'Helvetica Neue', 'Inter', system-ui, sans-serif;
-  --serif: 'Apple Garamond', 'Playfair Display', 'Iowan Old Style', 'Garamond', 'Georgia', serif;
-  --mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
+  /* Typography (100% locally bundled SIL OFL 1.1 fonts — zero external CDN requests) */
+  --disp: 'Bricolage Grotesque Variable', 'Helvetica Neue', 'Helvetica', system-ui, sans-serif;
+  --stat: 'Space Grotesk Variable', 'Bricolage Grotesque Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --text: 'Manrope Variable', 'Helvetica Neue', system-ui, sans-serif;
+  --serif: 'Instrument Serif', 'Apple Garamond', 'Garamond', 'Georgia', serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
 
   /* Edition Theme Tokens (Theme 01 Editorial default) */
   --ed-a: var(--sb-lavender);

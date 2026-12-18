@@ -13,6 +13,7 @@ const makeRaw = (threads, extra = {}) => ({
   username: 'hemant_test',
   fullName: 'Hemant Rathod',
   bio: '',
+  analysisMode: 'full',
   exportedAt: UTC(2026, 11, 31, 20, 0),
   threads,
   liked: [], watched: [], saved: [], comments: [], likedComments: [],
@@ -220,6 +221,7 @@ test('7. Missing optional fields & large count stability (12k messages)', () => 
   const bigMsgs = Array.from({ length: 12000 }, (_, i) => msg(i % 2 ? 'hemant' : 'Heavy', UTC(2026, i % 12, (i % 27) + 1, i % 24), `word${i % 50} extra 😂`));
   const rawMin = {
     me: 'hemant',
+    analysisMode: 'full',
     exportedAt: UTC(2026, 11, 31, 20, 0),
     threads: [{ title: 'Heavy', participants: ['hemant', 'Heavy'], messages: bigMsgs }],
     liked: [], watched: [], saved: [], comments: [], likedComments: [],

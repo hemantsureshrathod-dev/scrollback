@@ -21,7 +21,7 @@ else {
     else entries.set(`x/${relative(dir, p)}`, { text: async () => readFileSync(p, 'utf8'), blob: async () => null });
   });
   walk(dir);
-  const raw = await load(makeSource(entries, [dir]));
+  const raw = await load(makeSource(entries, [dir]), undefined, { analysisMode: 'full' });
   data = summarize(raw, { year: +y || defaultYear(raw, tz), tz });
 }
 const D = derive(data);

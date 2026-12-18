@@ -5,7 +5,7 @@
 // exactly that moment, the stage is rasterised with modern-screenshot (html-to-image only supplies the font CSS),
 // and the frame goes to the browser's own H.264 encoder (WebCodecs, through mediabunny) into an MP4.
 // Nothing leaves the device.
-import { play } from './player.js';
+import { play, ensureFontsReady } from './player.js';
 import { track } from './analytics.js';
 import { BRAND, watermarkLabel } from './config/brand.js';
 import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
@@ -313,7 +313,7 @@ export async function recordReel(D, slides, { picks, theme = DEFAULT_THEME_ID, s
   let stopPlayer = null, output = null, ctx = null;
   let encoding = null; // the frame still being handed to the encoder
   try {
-    await document.fonts.ready;
+    await ensureFontsReady();
     applyEdition(stage, theme);
     stopPlayer = play(Dv, plan.map((p) => p.slide), {
       mini: true, clock, theme, reducedMotion: false, safeMode: safe, autoStart: false,
