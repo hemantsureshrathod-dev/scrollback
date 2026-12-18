@@ -16,6 +16,7 @@ import {
 export function createIngestClient() {
   let worker = null;
   let seq = 0;
+  let yearReq = 0;
   let fallbackCtl = null;
   let fallbackRaw = null;
   let activeAbortReject = null;
@@ -182,28 +183,56 @@ export function createIngestClient() {
   async function summarizeYear({ year, tz = 'UTC', analysisMode }) {
     const mode = resolveAnalysisMode(analysisMode);
     const sessionId = seq;
+    const reqId = ++yearReq;
+    const prevRej = activeAbortReject;
+    activeAbortReject = null;
+    prevRej?.(new DOMException('Superseded', 'AbortError'));
     if (fallbackRaw) {
+      fallbackCtl?.abort();
+      const ctl = new AbortController();
+      fallbackCtl = ctl;
       const data = summarize(fallbackRaw, { year, tz, analysisMode: mode });
-      const media = await extractMediaBlobs(fallbackRaw, data, { signal: fallbackCtl?.signal });
+      const media = await extractMediaBlobs(fallbackRaw, data, { signal: ctl.signal });
+      if (ctl.signal.aborted || sessionId !== seq || reqId !== yearReq) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
       return { year, data, media };
     }
     if (!worker) throw Object.assign(new Error('No active session'), { code: 'reingest_required' });
     return new Promise((resolve, reject) => {
+      let settled = false;
+      activeAbortReject = (err) => {
+        if (!settled) { settled = true; activeAbortReject = null; reject(err); }
+      };
       const prevOnMsg = worker.onmessage;
+      const prevOnErr = worker.onerror;
+      const restore = () => {
+        if (worker) {
+          worker.onmessage = prevOnMsg;
+          worker.onerror = prevOnErr;
+        }
+      };
+      worker.onerror = () => {
+        if (settled) return;
+        settled = true; activeAbortReject = null;
+        terminateWorker();
+        reject(Object.assign(new Error('Worker failed while switching year'), { code: 'crash' }));
+      };
       worker.onmessage = (ev) => {
         const msg = ev.data || {};
-        if (msg.sessionId !== sessionId || sessionId !== seq) return;
+        if (settled || msg.sessionId !== sessionId || sessionId !== seq) return;
+        if (msg.reqId != null && (msg.reqId !== reqId || reqId !== yearReq)) return;
         if (msg.type === 'yearReady') {
-          worker.onmessage = prevOnMsg;
+          settled = true; activeAbortReject = null; restore();
           resolve({ year: msg.year, data: msg.data, media: new Map(msg.media || []) });
         } else if (msg.type === 'error') {
-          worker.onmessage = prevOnMsg;
+          settled = true; activeAbortReject = null; restore();
           const err = new Error(msg.message || 'Year switch failed');
           err.code = msg.code || 'crash';
           reject(err);
         }
       };
-      worker.postMessage({ type: 'summarize', sessionId, year, tz, analysisMode: mode });
+      worker.postMessage({ type: 'summarize', sessionId, reqId, year, tz, analysisMode: mode });
     });
   }
 

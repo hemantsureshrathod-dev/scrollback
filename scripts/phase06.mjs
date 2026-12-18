@@ -194,6 +194,118 @@ await test('6. Real ZipWriter multi-part ZIP archive: Content Only skips message
   await srcF.close();
 });
 
+await test('basename indexing preserves exact directory match on duplicate filenames', async () => {
+  const mk = (tag) => ({ async text() { return tag; }, async blob() { return new Blob([tag]); } });
+  const entries = new Map([
+    ['export/media/posts/202601/photo.jpg', mk('post_dir')],
+    ['export/media/stories/202601/photo.jpg', mk('story_dir')],
+    ['export/other/photo.jpg', mk('other_dir')],
+    ['export/media/posts/202602/photo.jpg', mk('post_feb')],
+  ]);
+  const src = makeSource(entries);
+  assert.equal(src.resolve('media/stories/202601/photo.jpg'), 'export/media/stories/202601/photo.jpg');
+  assert.equal(src.resolve('media/posts/202602/photo.jpg'), 'export/media/posts/202602/photo.jpg');
+  assert.equal(src.resolve('other/photo.jpg'), 'export/other/photo.jpg');
+  assert.equal(src.resolve('photo.jpg'), 'export/media/posts/202601/photo.jpg'); // preserves first-seen order like paths.find()
+});
+
+await test('large vocabulary (>12k unique tokens) preserves exact top-word counts without pruning loss', async () => {
+  const alpha = (n) => {
+    let s = '';
+    let x = n + 1;
+    while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(97 + r) + s; x = Math.floor((x - 1) / 26); }
+    return `uniq${s}word`;
+  };
+  const msgs = [];
+  // Emit 12,500 unique words, placing 'anchortoken' once every 900 messages (14 times) and 'oftenword' 18 times
+  for (let i = 0; i < 12500; i++) {
+    const parts = [alpha(i)];
+    if (i % 900 === 0) parts.push('anchortoken');
+    if (i < 18) parts.push('oftenword');
+    msgs.push({ sender_name: 'Bench User', timestamp_ms: Date.UTC(2026, i % 12, 1 + (i % 27), 14, i % 60), content: parts.join(' ') });
+  }
+  const entries = new Map([
+    ['p/personal_information/personal_information/personal_information.json', {
+      async text() { return JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'bench_user' }, Name: { value: 'Bench User' } } }] }); },
+      async blob() { return null; },
+    }],
+    ['p/your_instagram_activity/messages/inbox/t1/message_1.json', {
+      async text() { return JSON.stringify({ title: 'T1', participants: [{ name: 'Bench User' }, { name: 'Friend One' }], messages: msgs }); },
+      async blob() { return null; },
+    }],
+  ]);
+  const raw = await load(makeSource(entries), () => {}, { analysisMode: ANALYSIS_MODES.FULL });
+  const sum = summarize(raw, { year: 2026, tz: 'UTC', analysisMode: ANALYSIS_MODES.FULL });
+  const often = sum.words.find((w) => w.w === 'oftenword');
+  const anchor = sum.words.find((w) => w.w === 'anchortoken');
+  assert.equal(often?.count, 18);
+  assert.equal(anchor?.count, 14, `Expected exact count 14 for anchortoken, got ${anchor?.count}`);
+});
+
+await test('worker.js enforces Content Only permissions before decompression and blocks summarize escalation', async () => {
+  const { ZipWriter, BlobWriter, TextReader } = await import('@zip.js/zip.js');
+  const bw1 = new BlobWriter();
+  const zw1 = new ZipWriter(bw1);
+  await zw1.add('inst/personal_information/personal_information/personal_information.json', new TextReader(JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'wk' }, Name: { value: 'Worker Test' } } }] })));
+  await zw1.add('inst/your_instagram_activity/likes/liked_posts.json', new TextReader(JSON.stringify(Array.from({ length: 25 }, (_, i) => ({ title: `c${i % 3}`, string_list_data: [{ href: `https://instagram.com/p/${i}/`, timestamp: Math.floor(Date.UTC(2026, 1, 1 + i) / 1000) }] })))));
+  await zw1.add('inst/your_instagram_activity/messages/inbox/secret/message_1.json', new TextReader(JSON.stringify({
+    title: 'WORKER_SECRET_DM',
+    participants: [{ name: 'WORKER_SECRET_DM' }, { name: 'Worker Test' }],
+    messages: Array.from({ length: 22 }, (_, i) => ({ sender_name: 'WORKER_SECRET_DM', timestamp_ms: Date.UTC(2026, 2, 1 + i), content: 'WORKER_PRIVATE_BODY' })),
+  })));
+  const zipFile = new File([await zw1.close()], 'worker_test.zip');
+
+  const prevSelf = globalThis.self;
+  const listeners = [];
+  const posted = [];
+  globalThis.self = {
+    addEventListener(type, fn) { if (type === 'message') listeners.push(fn); },
+    postMessage(msg) { posted.push(msg); },
+  };
+  try {
+    await import('../src/ingest/worker.js');
+    const dispatch = async (data) => {
+      for (const fn of listeners) await fn({ data });
+    };
+    // Invalid analysisMode must coerce safely to Content Only inside worker before message reads
+    await dispatch({ type: 'ingest', sessionId: 1, files: [zipFile], analysisMode: 'untrusted_invalid', tz: 'UTC' });
+    const ready = posted.find((m) => m.type === 'ready' && m.sessionId === 1);
+    assert.ok(ready, 'Worker emitted ready for untrusted mode fallback');
+    assert.equal(ready.data.analysisMode, ANALYSIS_MODES.CONTENT_ONLY);
+    assert.equal(ready.data.totals.dmTotal, 0);
+    assert.ok(!JSON.stringify(ready).includes('WORKER_SECRET_DM'));
+    assert.ok(!JSON.stringify(ready).includes('WORKER_PRIVATE_BODY'));
+
+    // Trying to escalate to full via summarize without re-ingest must error
+    await dispatch({ type: 'summarize', sessionId: 1, reqId: 99, year: 2026, tz: 'UTC', analysisMode: ANALYSIS_MODES.FULL });
+    const err = posted.find((m) => m.type === 'error' && m.reqId === 99);
+    assert.equal(err?.code, 'reingest_required');
+    await dispatch({ type: 'close', sessionId: 1 });
+  } finally {
+    if (prevSelf === undefined) delete globalThis.self;
+    else globalThis.self = prevSelf;
+  }
+});
+
+await test('pipeline.summarizeYear() safely aborts on cancel()', async () => {
+  const mkMultiYear = () => {
+    const msgs = [
+      ...Array.from({ length: 22 }, (_, i) => ({ sender_name: 'F', timestamp_ms: Date.UTC(2025, 1, 1 + i, 12), content: `y25 ${i}` })),
+      ...Array.from({ length: 22 }, (_, i) => ({ sender_name: 'F', timestamp_ms: Date.UTC(2026, 1, 1 + i, 12), content: `y26 ${i}` })),
+    ];
+    return makeSource(new Map([
+      ['p/personal_information/personal_information/personal_information.json', { async text() { return JSON.stringify({ profile_user: [{ string_map_data: { Username: { value: 'me' }, Name: { value: 'Me' } } }] }); }, async blob() { return null; } }],
+      ['p/your_instagram_activity/messages/inbox/f/message_1.json', { async text() { return JSON.stringify({ title: 'F', participants: [{ name: 'Me' }, { name: 'F' }], messages: msgs }); }, async blob() { return null; } }],
+    ]));
+  };
+  const client = createIngestClient();
+  const r1 = await client.ingest({ source: mkMultiYear(), analysisMode: ANALYSIS_MODES.FULL, tz: 'UTC' });
+  assert.equal(r1.years.length, 2);
+  const pYear = client.summarizeYear({ year: 2025, tz: 'UTC', analysisMode: ANALYSIS_MODES.FULL });
+  await client.cancel();
+  await assert.rejects(pYear, (e) => e?.name === 'AbortError');
+});
+
 console.log('\nSynthetic Workloads (Node.js runtime — not equivalent to mobile browsers):');
 for (const [count, threads] of [[10000, 15], [50000, 30], [100000, 50], [250000, 80]]) {
   const { src, reads, jsonBytesEst } = makeLargeSource(count, threads, 2000);

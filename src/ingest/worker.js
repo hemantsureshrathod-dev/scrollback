@@ -116,9 +116,10 @@ self.addEventListener('message', async (ev) => {
     if (!raw || sessionId !== activeSession) return;
     const mode = resolveAnalysisMode(msg.analysisMode);
     if (mode === ANALYSIS_MODES.FULL && raw.analysisMode !== ANALYSIS_MODES.FULL) {
-      self.postMessage({ type: 'error', sessionId, code: 'reingest_required' });
+      self.postMessage({ type: 'error', sessionId, reqId: msg.reqId, code: 'reingest_required' });
       return;
     }
+    activeCtl?.abort();
     const ctl = new AbortController();
     activeCtl = ctl;
     try {
@@ -128,13 +129,14 @@ self.addEventListener('message', async (ev) => {
       self.postMessage({
         type: 'yearReady',
         sessionId,
+        reqId: msg.reqId,
         year: msg.year,
         data,
         media: [...mediaMap.entries()],
       });
     } catch (err) {
       if (err?.name === 'AbortError' || ctl.signal.aborted) return;
-      self.postMessage({ type: 'error', sessionId, code: err?.code || 'crash' });
+      self.postMessage({ type: 'error', sessionId, reqId: msg.reqId, code: err?.code || 'crash' });
     }
   }
 });

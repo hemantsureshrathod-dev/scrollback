@@ -510,7 +510,6 @@ export function summarize(raw, { year, tz, analysisMode } = {}) {
           }
           laughs += (m.c.toLocaleLowerCase().match(LAUGH_RE) || []).length;
           for (const w of wordsIn(m.c, skip)) myWords.add(w);
-          myWords.pruneBelow(8000);
           const vwMap = qWords[qi];
           for (const w of wordsIn(cleanVocab(m.c), skip)) {
             if (w.length < 2 || /\d/.test(w)) continue;

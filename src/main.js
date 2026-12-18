@@ -304,9 +304,15 @@ function ready(years = []) {
   readyYears = years;
   $('years').innerHTML = years.length > 1 ? years.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === D.year}">${y}</button>`).join('') : '';
   $('years').querySelectorAll('button').forEach((b) => (b.onclick = async () => {
+    const orig = b.textContent;
     b.textContent = '…';
-    await pickYear(+b.dataset.y);
-    ready(years);
+    try {
+      await pickYear(+b.dataset.y);
+      ready(years);
+    } catch (err) {
+      b.textContent = orig;
+      if (err?.name !== 'AbortError') fail(err?.code || 'crash');
+    }
   }));
   $('langSwitch')?.querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
