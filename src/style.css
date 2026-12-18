@@ -853,7 +853,10 @@ body.dragging .dropveil { opacity: 1; }
 .hint { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 12.5px; color: rgba(247, 244, 235, 0.56); }
 
 .stage {
-  position: relative; height: min(calc(100svh - 64px), 880px); aspect-ratio: 9 / 16;
+  position: relative;
+  height: min(calc(100svh - 64px), 880px);
+  height: min(calc(100dvh - 64px), 880px);
+  aspect-ratio: 9 / 16;
   max-width: calc(100vw - 32px); border-radius: var(--sb-radius-stage); overflow: hidden;
   background: var(--bg); color: var(--fg); container-type: size; outline: none;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -875,6 +878,11 @@ body.dragging .dropveil { opacity: 1; }
   .shell { display: block; padding: 0; }
   .stage { height: 100svh; height: 100dvh; width: 100%; max-width: none; aspect-ratio: auto; border-radius: 0; border: 0; box-shadow: none; }
   .nav, .hint { display: none; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .shell { display: grid; padding: 8px; gap: 16px; }
+  .stage { height: calc(100dvh - 16px); width: auto; aspect-ratio: 9 / 16; border-radius: 16px; }
+  .hint { display: none; }
 }
 
 .bars { position: absolute; z-index: 6; top: max(12px, env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; gap: 6px; pointer-events: none; }
@@ -911,7 +919,7 @@ body.dragging .dropveil { opacity: 1; }
 
 /* ---------- Slide Typography & Layout ---------- */
 .slides { position: absolute; inset: 0; }
-.slide { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--padTop) var(--pad) var(--padBot); gap: 2.8cqh; background: var(--bg); color: var(--fg); overflow: hidden; will-change: clip-path; }
+.slide { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--padTop) var(--pad) var(--padBot); gap: clamp(8px, 2.2cqh, 22px); background: var(--bg); color: var(--fg); overflow: hidden; will-change: clip-path; }
 .k { font: 700 clamp(11px, 3.2cqw, 14px)/1.2 var(--text); letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
 .k.serif-k { font-family: var(--serif); font-style: italic; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: clamp(15px, 4.4cqw, 20px); }
 .serif-ac { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 1.08em; }
@@ -1483,7 +1491,16 @@ svg text { font-family: var(--text); font-weight: 600; }
 .pt-quote { margin: 0; font: italic 500 13px/1.42 var(--serif); border-left: 3px solid var(--sb-coral); padding-left: 10px; }
 .pt-mem-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 11.5px/1 var(--text); opacity: 0.85; }
 .actions { flex-wrap: wrap; }
+.actions #shareWrapped { flex: 1 0 100%; }
 .actions #customPoster { flex: 1 0 100%; min-height: 36px; height: 36px; font-size: 12.5px; }
+.share-safe-pill {
+  padding: 9px 12px; border-radius: 10px; font: 700 12.5px/1.35 var(--mono);
+  border: 1px solid rgba(17, 17, 17, 0.18);
+}
+.share-safe-pill.is-safe { background: color-mix(in srgb, var(--sb-lime) 55%, var(--sb-white)); color: var(--sb-midnight); }
+.share-safe-pill.is-personal { background: color-mix(in srgb, var(--sb-coral) 55%, var(--sb-white)); color: var(--sb-midnight); }
+.share-dlg-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.share-dlg-note { opacity: 0.72; }
 [data-edition="after-hours"] .poster small { color: rgba(242, 238, 231, 0.7); }
 [data-edition="after-hours"] .poster .grid div { border-bottom-color: rgba(242, 238, 231, 0.14); }
 [data-edition="after-hours"] .poster .sig { color: var(--ah-ivory); }

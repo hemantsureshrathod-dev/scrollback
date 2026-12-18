@@ -11,6 +11,7 @@ import { BRAND, watermarkLabel } from './config/brand.js';
 import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
 import { tDict } from './i18n/strings.js';
 import { redactData, safeFileStem } from './privacy/redact.js';
+import { openShareModal } from './share.js';
 import { esc } from './slides.js';
 
 const W = 1080, H = 1920;          // the video, in pixels: an Instagram story exactly
@@ -558,10 +559,26 @@ export async function openReel(D, slides, { safeShare = true, includePersonal = 
       <h2 class="reel-h" id="reelTitle">${esc(RL.readyTitle)}</h2>
       <video class="reel-video" src="${url}" autoplay muted loop playsinline aria-label="Preview of your ${esc(BRAND.name)} video"></video>
       <p class="reel-p small">${esc(RL.readySub(activeSafe))}</p>
-      <div class="reel-btns"><button class="btn" type="button" data-save>${esc(canShare ? RL.shareVideo : RL.saveVideo)}</button><button class="btn ghost" type="button" data-close>${esc(RL.done)}</button></div>`);
+      <div class="reel-btns"><button class="btn" type="button" data-share>${esc(tDict(D._lang).ui.shareWrapped)}</button><button class="btn ghost" type="button" data-save>${esc(RL.saveVideo)}</button><button class="btn ghost" type="button" data-close>${esc(RL.done)}</button></div>`);
     const savedWith = (method) => ({ method, cards: job.cards, seconds_to_save: Math.round((performance.now() - job.readyAt) / 1000), save_n: ++job.saves });
     state = 'ready';
     on('[data-close]', leave);
+    on('[data-share]', () => {
+      openShareModal({
+        title: `My ${BRAND.name} ’${D.year % 100}`,
+        fileName: name,
+        mime: 'video/mp4',
+        isSafe: activeSafe,
+        lang: D._lang,
+        prepareFile: async () => blob,
+        onDownload: () => {
+          const a = document.createElement('a');
+          a.href = url; a.download = name; a.click();
+          saved = true;
+          track('reel_saved', savedWith('saved'));
+        },
+      });
+    });
     on('[data-save]', async () => {
       if (canShare) {
         try {

@@ -123,7 +123,7 @@ const ghostLines = () => {
 };
 
 // Every card declares `needs(D)`; sparse exports skip unsupported cards seamlessly.
-export const slides = [
+const RAW_SLIDES = [
   // ---------------- 1. Cinematic Opening ----------------
   {
     id: 'cover', ch: BRAND.name, theme: 't-night', dur: 6.5,
@@ -188,12 +188,13 @@ export const slides = [
       const reels = D.totals.reelsLiked > 0;
       const hi = D._lang === 'hi';
       return `
-      <div class="card-rule" data-a><span>${hi ? '01 · LIKES' : '01 · ENGAGEMENT'}</span><span>${D.likesPerDay >= 1 ? `${Math.round(D.likesPerDay)} / ${hi ? 'DIN' : 'DAY'}` : `${Math.round(D.likesPerDay * 7)} / ${hi ? 'HAFTE' : 'WEEK'}`}</span></div>
-      <h2 class="h">${reveal(hi ? 'Dil se tap kiye' : 'Double-tapped')}</h2>
+      <div class="card-rule" data-a><span>${hi ? '01 · TOTAL LIKES' : '01 · TOTAL LIKES'}</span><span>${D.likesPerDay >= 1 ? `${Math.round(D.likesPerDay)} / ${hi ? 'DIN' : 'DAY'}` : `${Math.round(D.likesPerDay * 7)} / ${hi ? 'HAFTE' : 'WEEK'}`}</span></div>
+      <h2 class="h">${reveal(hi ? 'Total Likes' : 'Total Likes')}</h2>
       <div class="num ac">${count(D.totals.likes)}</div>
       <div class="grow"><canvas class="fill" data-chart="dots"></canvas></div>
       ${reels ? `<div class="split sm-split" data-a><div class="a" style="flex:${Math.max(1, D.totals.reelsLiked)}" data-grow><small>Reels</small><strong>${pct(D.reelShare)}</strong></div><div class="b" style="flex:${Math.max(1, D.totals.postsLiked)}" data-grow><small>Posts</small><strong>${pct(1 - D.reelShare)}</strong></div></div>` : ''}
-      <p class="p" data-a>${hi ? (per === 1 ? 'Har nishaan = 1 like.' : `Har nishaan = ${per} likes.`) : (per === 1 ? 'Each mark represents 1 like.' : `Each mark represents ${per} likes.`)}${reels ? ` <b>${fmt(D.totals.reelsLiked)}</b> reels &amp; <b>${fmt(D.totals.postsLiked)}</b> posts.` : ''}</p>`;
+      ${(D.totals.comments > 0 || D.totals.saved > 0) ? `<div class="stats sm" data-a>${D.totals.comments > 0 ? `<div class="stat"><strong>${fmt(D.totals.comments)}</strong><span>${hi ? 'comments kiye' : 'comments made'}</span></div>` : ''}${D.totals.saved > 0 ? `<div class="stat"><strong>${fmt(D.totals.saved)}</strong><span>${hi ? 'saved posts' : 'saved posts'}</span></div>` : ''}</div>` : ''}
+      <p class="p" data-a>${hi ? `Likes jo tumne ${D.year} mein diye.${per > 1 ? ` Har nishaan = ${per} likes.` : ''}` : `Likes you gave in ${D.year}.${per > 1 ? ` Each mark = ${per} likes.` : ''}`}${reels ? ` <b>${fmt(D.totals.reelsLiked)}</b> reels &amp; <b>${fmt(D.totals.postsLiked)}</b> posts.` : ''}</p>`;
     },
   },
 
@@ -205,9 +206,9 @@ export const slides = [
       const quiet = D.hourly[D.quietHour].all / Math.max(1, D.allEvents);
       const hi = D._lang === 'hi';
       return `
-      <div class="card-rule" data-a><span>${hi ? '02 · WAQT KI GHADI' : '02 · CHRONOMETER'}</span><span>${hi ? '24 GHANTE' : '24-HOUR DIAL'}</span></div>
+      <div class="card-rule" data-a><span>${hi ? '04 · MOST ACTIVE HOUR' : '04 · MOST ACTIVE HOUR'}</span><span>${hi ? '24 GHANTE' : '24-HOUR DIAL'}</span></div>
       <div class="clock-head">
-        <h2 class="h">${reveal(hi ? 'Peak time' : 'Peak hour')}</h2>
+        <h2 class="h">${reveal(hi ? 'Sabse active ghanta' : 'Most active hour')}</h2>
         <div class="num mid ac" data-a>${hourLabel(D.peakHour)}</div>
       </div>
       <div class="grow"><svg class="fill" data-chart="clock" role="img" aria-label="Activity by hour of day, peaking at ${hourLabel(D.peakHour)}"></svg></div>
@@ -226,8 +227,8 @@ export const slides = [
       const hi = D._lang === 'hi';
       const mo = esc(MONTHS_LONG[MONTHS.indexOf(D.peakMonth.m)]);
       return `
-      <div class="card-rule" data-a><span>03 · TIMELINE</span><span>${D.year}</span></div>
-      <h2 class="h">${reveal(hi ? `${mo} raha` : `${mo} was`)}${reveal(`<em class="serif-ac">${hi ? 'sabse zyada active mahina.' : 'your loudest month.'}</em>`)}</h2>
+      <div class="card-rule" data-a><span>05 · MOST ACTIVE MONTH</span><span>${D.year}</span></div>
+      <h2 class="h">${reveal(hi ? `${mo} raha` : `${mo} was`)}${reveal(`<em class="serif-ac">${hi ? 'sabse active mahina.' : 'your most active month.'}</em>`)}</h2>
       <div class="grow"><svg class="fill" data-chart="ridge" role="img" aria-label="Likes, messages, saves and stories by month"></svg></div>
       <div class="ticket" data-a>
         <div><span>${hi ? 'Sabse busy 24 ghante' : 'Busiest 24 hours'}</span><b>${isoDay(D.busiestDay.date)}</b></div>
@@ -241,16 +242,16 @@ export const slides = [
     id: 'creators', ch: 'The scroll', theme: 't-paper', dur: 8,
     needs: (D) => D.creators.liked.length >= 3 && D.creators.liked[0].count >= 3,
     html: (D) => {
-      const [first, ...rest] = D.creators.liked.slice(0, 6);
+      const [first, ...rest] = D.creators.liked.slice(0, 5);
       const max = rest[0]?.count || 1;
       const loyal = D.creators.loyal;
       const all = loyal && loyal.months >= D.monthly.length;
       const hi = D._lang === 'hi';
       return `
-      <div class="card-rule" data-a><span>04 · CREATORS</span><span>NO. 01 ACCOUNT</span></div>
+      <div class="card-rule" data-a><span>${hi ? '02 · TOP 5 CREATORS' : '02 · YOUR TOP 5 CREATORS'}</span><span>NO. 01 ACCOUNT</span></div>
       <div class="cr-lead">
         <h2 class="h wide ac-v" data-fit>${stretch(`@${esc(first.handle)}`)}</h2>
-        <p class="p" data-a><em class="serif-ac">${hi ? 'Tumhara favourite double-tap:' : 'Your most frequent double-tap:'}</em> <b>${fmt(first.count)} likes</b> ${hi ? 'is saal.' : 'across the year.'}</p>
+        <p class="p" data-a><em class="serif-ac">${hi ? 'Tumhara #1 favourite creator:' : 'Your #1 favourite creator:'}</em> <b>${fmt(first.count)} likes</b> ${hi ? 'tumhare likes ke hisaab se.' : 'ranked by likes you gave.'}</p>
       </div>
       <div class="grow"></div>
       <ol class="rank" data-a>${rest.map((r, i) => `<li><span class="n">0${i + 2}</span><span class="lbl">@${esc(r.handle)}</span><span class="v">${fmt(r.count)}</span><span class="bar"><b data-grow style="width:${(r.count / max) * 100}%"></b></span></li>`).join('')}</ol>
@@ -269,12 +270,12 @@ export const slides = [
       const hi = D._lang === 'hi';
       return `
       <div class="half">
-        <p class="k" data-a>${hi ? '05 · Feed par jo chhaya raha' : '05 · Scrolled past on feed'}</p>
+        <p class="k" data-a>${hi ? '03 · Content Interests' : '03 · Content Interests'}</p>
         <div class="mega" data-fit>${stretch(`#${esc(feed[0].tag)}`)}</div>
         <p class="tagrow" data-a>${feed.slice(1).map((t) => `#${esc(t.tag)}`).join(' · ')}</p>
       </div>
       <div class="half t-yolk" data-wipe>
-        <p class="k">${hi ? 'Baad ke liye save kiya' : 'Saved for later'}</p>
+        <p class="k">${hi ? 'Saved Posts' : 'Saved Posts'}</p>
         <div class="mega" data-fit>${stretch(`#${esc(saved[0].tag)}`)}</div>
         <p class="tagrow">${saved.slice(1).map((t) => `#${esc(t.tag)}`).join(' · ')}</p>
         <p class="p">${fmt(D.totals.saved)} ${hi ? 'saved posts.' : 'saved posts.'}${!D.searchCard && D.searchesClean.length ? ` ${hi ? 'Searches:' : 'Searches:'} ${D.searchesClean.slice(0, 3).map((s) => `<span class="mark">${esc(s)}</span>`).join(' ')}` : ''}</p>
@@ -290,8 +291,8 @@ export const slides = [
       const [q, ...rest] = D.searchesClean.slice(0, 6);
       const hi = D._lang === 'hi';
       return `
-      <div class="card-rule" data-a><span>06 · SEARCH LOG</span><span>${hi ? 'JO TUMNE DHOONDHA' : 'RECENT QUERIES'}</span></div>
-      <h2 class="h">${reveal(hi ? 'Search bar mein' : 'What you asked')}${reveal(`<em class="serif-ac">${hi ? 'yeh chalta raha.' : 'the search bar.'}</em>`)}</h2>
+      <div class="card-rule" data-a><span>06 · TOP SEARCHES</span><span>${hi ? 'RECORDED SEARCHES' : 'RECORDED SEARCHES'}</span></div>
+      <h2 class="h">${reveal(hi ? 'Tumhare top' : 'Your top')}${reveal(`<em class="serif-ac">${hi ? 'searches.' : 'searches.'}</em>`)}</h2>
       <div class="grow"></div>
       <div class="search" data-scene="search" data-a>
         <div class="search-bar">${ICONS.search}<span class="typed" data-text="${esc(q)}">${esc(q)}</span><i class="caret" aria-hidden="true"></i></div>
@@ -548,7 +549,7 @@ export const slides = [
       <div class="card-rule" data-a><span>${L.ruleL}</span><span>${L.ruleR}</span></div>
       <h2 class="h">${reveal(P ? L.h1P : L.h1F)}${reveal(`<em class="serif-ac">${P ? L.h2P : L.h2F}</em>`)}</h2>
       <div class="num mid ac">${count(D.reelsTraded)}</div>
-      <p class="p" data-a>${hi ? `reels share huin: <b>${fmt(D.totals.reelsReceived)}</b> aayin, <b>${fmt(D.totals.reelsSent)}</b> tumne bhejin.` : `reels traded: <b>${fmt(D.totals.reelsReceived)}</b> came in, <b>${fmt(D.totals.reelsSent)}</b> went out.`}</p>
+      <p class="p" data-a>${hi ? `reels share huin: <b>${fmt(D.totals.reelsReceived)}</b> aayin, <b>${fmt(D.totals.reelsSent)}</b> tumne bhejin.` : `reels shared: <b>${fmt(D.totals.reelsReceived)}</b> received, <b>${fmt(D.totals.reelsSent)}</b> sent.`}</p>
       <div class="grow"><svg class="fill" data-chart="reels" role="img" aria-label="Reels received versus sent"></svg></div>
       ${P ? `<div class="ticket" data-a><span>${L.partnerLbl(P.group)}</span><b>${esc(P.name)} · ${split}</b></div>` : ''}`;
     },
@@ -809,7 +810,7 @@ export const slides = [
       }[D.archetype.id] || [[t.activeDays, 'active days'], [D.allEvents, 'things done']];
       const pair = [...by, [t.dmTotal, 'messages'], [t.likes, 'likes']].filter((x) => x[0] > 0).filter((x, k, a) => a.findIndex((y) => y[1] === x[1]) === k).slice(0, 2);
       return `
-      <div class="card-rule" data-a><span>19 · ARCHETYPE EDITION</span><span>${D.year}</span></div>
+      <div class="card-rule" data-a><span>${hi ? 'INSTAGRAM PERSONALITY' : 'YOUR INSTAGRAM PERSONALITY'}</span><span>${D.year}</span></div>
       <div class="type-card" data-a>
         <div class="type-top">
           <p class="type-adj" data-a>${D.archetype.also ? `${hi ? 'Saath mein:' : 'Also:'} ${esc(D.archetype.also)}` : (hi ? 'Mukhya Pattern' : 'Primary Pattern')}</p>
@@ -926,16 +927,25 @@ export const slides = [
         </div>
         ${centerHtml}
         <div class="foot">
-          <span class="sig"><svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="#111111"/><path d="M96 66L58 100l38 34V66zm42 0l-38 34 38 34V66z" fill="#B7A1FF"/><circle cx="148" cy="52" r="10" fill="#D7F568"/></svg>${esc(watermarkLabel())}</span>
+          <span class="sig"><svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="#111111"/><path d="M96 66L58 100l38 34V66zm42 0l-38 34 38 34V66z" fill="#B7A1FF"/><circle cx="148" cy="52" r="10" fill="#D7F568"/></svg>${esc(watermarkLabel())} ’${D.year % 100} · Your Instagram Wrapped</span>
           <span class="foot-tag">${esc(BRAND.creatorHandle)}</span>
         </div>
         <div class="ribbon" aria-hidden="true"><i style="background:#111111"></i><i style="background:#382477"></i><i style="background:#B7A1FF"></i><i style="background:#D7F568"></i><i style="background:#FF8075"></i></div>
       </div>
       <label class="share-opt" data-a><input type="checkbox" id="includePersonal" /><span>${esc(UI.safeOpt)} <small>${esc(UI.safeHint)}</small></span></label>
-      <div class="actions" data-a><button class="btn" id="save">${esc(UI.saveImage)}</button><button class="btn" id="video">${esc(UI.saveVideo)}</button><button class="btn ghost" id="customPoster" type="button">${esc(UI.posterCustomise)}</button><button class="btn ghost again" id="again" aria-label="${esc(UI.watchAgain)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.6h4.6"/></svg></button></div>`;
+      <div class="actions" data-a><button class="btn" id="shareWrapped" type="button">${esc(UI.shareWrapped)}</button><button class="btn ghost" id="save">${esc(UI.saveImage)}</button><button class="btn ghost" id="video">${esc(UI.saveVideo)}</button><button class="btn ghost" id="customPoster" type="button">${esc(UI.posterCustomise)}</button><button class="btn ghost again" id="again" aria-label="${esc(UI.watchAgain)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.6h4.6"/></svg></button></div>`;
     },
   },
 ];
+
+const DEFAULT_ORDER = [
+  'cover', 'likes', 'creators', 'tags', 'clock', 'year', 'searches',
+  'stories', 'posts', 'music', 'audience', 'faces', 'unfollows', 'algorithm',
+  'first', 'inbox', 'person', 'midnight', 'timing', 'streak', 'quiet',
+  'unexpected', 'comeback', 'reels', 'emojiEvo', 'vocabEvo', 'language', 'textage',
+  'type', 'awards', 'letter', 'summary',
+];
+export const slides = DEFAULT_ORDER.map((id) => RAW_SLIDES.find((s) => s.id === id)).filter(Boolean);
 
 // a reply time in words; replies are under 6 hours by definition (extract.js GAP)
 const GAP_H = 6;

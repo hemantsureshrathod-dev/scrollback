@@ -7,6 +7,7 @@ import { BRAND, watermarkLabel } from './config/brand.js';
 import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
 import { tDict } from './i18n/strings.js';
 import { redactData, safeFileStem } from './privacy/redact.js';
+import { openShareModal } from './share.js';
 
 const SITE = watermarkLabel();
 
@@ -735,7 +736,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     g.fillText(SITE, x + w / 2, y + h - band / 2);
     g.restore();
   }
-  async function exportImage(node, name) {
+  async function renderPngBlob(node) {
     const { toBlob } = await import('html-to-image');
     await ensureFontsReady();
     // Safari drops <img> pixels from html-to-image's first pass: inline every image as a data URL,
@@ -755,7 +756,11 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     try { await toBlob(node, opts).catch(() => {}); raw = await toBlob(node, opts); }
     finally { restore.forEach(([im, src]) => { im.src = src; }); }
     if (!raw) throw new Error('Could not render this card as a PNG.');
-    const blob = await toStory(raw, node);
+    return await toStory(raw, node);
+  }
+  async function exportImage(node, name, { returnBlob = false } = {}) {
+    const blob = await renderPngBlob(node);
+    if (returnBlob) return blob;
     if (canShareFiles) {
       await navigator.share({ files: [new File([blob], name, { type: 'image/png' })], title: `${BRAND.name} ’${D.year % 100}` });
       return 'shared';
@@ -770,7 +775,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
 
   // Renders a genuine redacted DOM/canvas copy off-screen when Safe to Share is active for exports
   // while the user is viewing unredacted slides on screen (no removable visual overlay).
-  async function exportSafeSlide(slideObj, posterOnly, name) {
+  async function exportSafeSlide(slideObj, posterOnly, name, { returnBlob = false } = {}) {
     const rig = document.createElement('div');
     rig.className = 'reel-rig';
     rig.setAttribute('aria-hidden', 'true');
@@ -794,7 +799,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
       await new Promise((r) => setTimeout(r, 30));
       const rigSlide = rigHost.lastElementChild;
       const target = posterOnly ? rigSlide.querySelector('#poster') : rigSlide;
-      return await exportImage(target, name);
+      return await exportImage(target, name, { returnBlob });
     } finally {
       stopRig();
       rig.remove();
@@ -833,8 +838,23 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
         vid.textContent = UI.tryAgain;
       }
     });
+    el.querySelector('#shareWrapped')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const safe = isExportSafe();
+      const name = fileName('poster', safe);
+      openShareModal({
+        title: `${BRAND.name} ’${D.year % 100}`,
+        fileName: name,
+        mime: 'image/png',
+        isSafe: safe,
+        lang: D._lang,
+        prepareFile: () => (safe && !safePreview
+          ? exportSafeSlide(slides[i], true, name, { returnBlob: true })
+          : exportImage(el.querySelector('#poster'), name, { returnBlob: true })),
+      });
+    });
     const btn = el.querySelector('#save');
-    const idle = canShareFiles ? UI.share : UI.saveImage;
+    const idle = UI.saveImage;
     btn.textContent = idle;
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
