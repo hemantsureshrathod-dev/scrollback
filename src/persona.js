@@ -149,7 +149,26 @@ const TENSIONS = [
 const seed = (str) => [...String(str || '')].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
 const nameOf = (noun, k) => (Array.isArray(noun) ? noun[k % noun.length] : noun);
 
-export function persona(D) {
+const HI_LINES = {
+  groups: (D, g) => `Tumhare inbox ke ${fmt(g)} group chats mein har waqt raunak rahi — tumhare bina sab shaant pad jaata.`,
+  confidant: (D, _, who) => `Poore inbox mein ek hi naam chhaya raha: ${who}. Bheed ki zaroorat hi nahi padi.`,
+  talker: () => `Baatcheet start karna ho ya aage badhana — zyada tar messages tumhari hi taraf se gaye.`,
+  listener: () => `Jitne messages tumne bheje usse zyada jawaab aaye. Sab tumhari reply ka wait karte hain.`,
+  reels: (D) => `${fmt(D.totals.reelsSent)} reels bhejin: tum sirf text nahi karte, pura mood curate karte ho.`,
+  stories: (D) => `${fmt(D.totals.stories)} stories share kin — jo bhi din mein hua, followers tak turant pahucha.`,
+  posts: (D) => `${fmt(D.totals.posts)} grid posts — tumne saal sirf dekha nahi, apni frame mein publish bhi kiya.`,
+  comments: (D) => `${fmt(D.totals.comments)} comments chhode — sirf like pe nahi ruke, apni baat bhi likhi.`,
+  saves: (D) => `${fmt(D.totals.saved)} posts bookmark kar rakhin — future reference ke liye poora khazana.`,
+  likes: (D) => `${fmt(D.totals.likes)} likes tap kiye — scroll karne mein haath bilkul khula raha.`,
+  viewer: () => `Har friend ki story par nazar rahi — jo bhi unhone daala, tumne dekha zaroor.`,
+  superfan: (D, _, h) => `@${h} par poori wafadari rahi — mahinon tak sabse zyada likes unhin ko gaye.`,
+  rising: (D) => `+${fmt(D.profile.newFollowers)} naye followers aaye — log khud tumhe dhoondhte hue pahuche.`,
+  explorer: (D) => `+${fmt(D.profile.newFollows)} naye accounts follow kiye — tumhara feed kabhi ek jagah nahi ruka.`,
+  ghost: (D) => `Poore saal ek post nahi, phir bhi ${fmt(D.totals.likes)} likes. Silent observer mode full on.`,
+  quiet: () => `Sab kuch notice kiya, zaroorat bhar bola, aur app ko khud par haavi nahi hone diya.`,
+};
+
+export function persona(D, lang = 'en') {
   const k = seed(D.profile?.username);
   const S = measure(D).map((s) => ({ ...s, noun: nameOf(s.noun, k) }));
   const what = S.filter((s) => s.kind === 'what');
@@ -167,19 +186,25 @@ export function persona(D) {
   if (strong(lead) || (close(lead) && !strong(rhythm))) {
     noun = lead.noun; id = lead.id;
     also = S.find((s) => s !== lead && strong(s) && !pair(lead, s))?.noun || '';
-    line = lead.say();
+    line = lang === 'hi' && HI_LINES[id]
+      ? HI_LINES[id](D, D.groups, id === 'superfan' ? D.creators?.loyal?.handle : first(D.top?.name))
+      : lead.say();
   } else if (strong(rhythm)) {
     noun = rhythm.noun; id = rhythm.id;
     also = strong(what[0]) ? what[0].noun : '';
-    line = `You were on Instagram ${rhythm.when}.`;
+    line = lang === 'hi'
+      ? `Tum Instagram par ${rhythm.id === 'night' ? 'der raat ko' : rhythm.id === 'morning' ? 'subah jaldi' : rhythm.id === 'weekend' ? 'weekends par' : 'khaas waqt mein'} sabse zyada active rahe.`
+      : `You were on Instagram ${rhythm.when}.`;
   } else {
     id = 'quiet'; noun = 'Just Here to Look';
-    line = 'You see everything, say just enough, and never let the app run your year.';
+    line = lang === 'hi' ? HI_LINES.quiet(D) : 'You see everything, say just enough, and never let the app run your year.';
   }
 
   // rhythm sentence, unless the name already is the rhythm
-  const whenLine = rhythm && strong(rhythm) && rhythm.id !== id && rhythm.when ? ` Mostly ${rhythm.when}.` : '';
-  const tension = TENSIONS.find((x) => (x.a === id || evidence.some((s) => s.id === x.a)) && x.when?.(D));
+  const whenLine = lang === 'hi'
+    ? (rhythm && strong(rhythm) && rhythm.id !== id ? ` Zyada tar ${rhythm.id === 'night' ? 'raat 10 baje ke baad' : rhythm.id === 'morning' ? 'subah ke waqt' : rhythm.id === 'weekend' ? 'Saturday-Sunday ko' : 'apne favourite waqt mein'} active.` : '')
+    : (rhythm && strong(rhythm) && rhythm.id !== id && rhythm.when ? ` Mostly ${rhythm.when}.` : '');
+  const tension = lang === 'hi' ? null : TENSIONS.find((x) => (x.a === id || evidence.some((s) => s.id === x.a)) && x.when?.(D));
   const extra = tension ? ` ${tension.say(D)}` : whenLine;
 
   const stamps = evidence.filter((s) => s.id !== id).slice(0, 3).map((s) => s.stamp);

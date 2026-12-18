@@ -3,6 +3,8 @@
 import { fmt, dotUnit, ringUnit } from './slides.js';
 import { track } from './analytics.js';
 import { BRAND, watermarkLabel } from './config/brand.js';
+import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
+import { tDict } from './i18n/strings.js';
 import { redactData, safeFileStem } from './privacy/redact.js';
 
 const SITE = watermarkLabel();
@@ -19,19 +21,23 @@ const REAL = {
 // controls or key handling, and never touches the page's theme colour.
 // clock / reducedMotion / hideNames / autoStart: for the video recorder, which drives the cards itself
 // (stop.go) on its own clock, always with motion, and with names hidden if the viewer hid them.
-export function play(D, slides, { onExit, start, mini = false, els = null, clock = null, reducedMotion = null, hideNames = false, safeMode = false, autoStart = true } = {}) {
+export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme = DEFAULT_THEME_ID, mini = false, els = null, clock = null, reducedMotion = null, hideNames = false, safeMode = false, autoStart = true } = {}) {
   const T = clock || REAL;
   const $ = (id) => (els ? els[id] : document.getElementById(id));
   const life = new AbortController();
   const sig = { signal: life.signal };
   const stage = $('stage');
+  applyEdition(stage, theme);
   const host = $('slides');
   const barsEl = $('bars');
   const pauseBtn = $('pause');
   const chapEl = $('chap');
   const closeBtn = $('close');
+  const studioBtn = $('studioBtn');
   const saveBtn = $('savecard');
   const saveStatus = $('saveStatus');
+  const UI = tDict(D._lang).ui;
+  const CH = tDict(D._lang).chapters;
   host.innerHTML = '';
   chapEl.textContent = '';
   stage.classList.remove('paused');
@@ -70,7 +76,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
     hideBtn.setAttribute('aria-pressed', String(safePreview));
     hideBtn.setAttribute('aria-label', safePreview ? 'Safe to Share preview on: show personal details' : 'Preview Safe to Share mode');
   }
-  const chapterName = (ch) => (ch === BRAND.name ? `${BRAND.name} ’${D.year % 100}` : ch);
+  const chapterName = (ch) => (ch === BRAND.name ? `${BRAND.name} ’${D.year % 100}` : (CH[ch] || ch));
 
   const css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
   const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -130,6 +136,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
         return `M${pt(r0, a0)} L${pt(r1, a0)} A${r1},${r1} 0 0 1 ${pt(r1, a1)} L${pt(r0, a1)} A${r0},${r0} 0 0 0 ${pt(r0, a0)}Z`;
       };
       // late-night arc (10 PM -> 4 AM)
+      const nightStroke = css(svg, '--ed-night') || '#B7A1FF';
       const n0 = a(22), n1 = a(28);
       const nightArc = `M${pt(R + 4, n0)} A${R + 4},${R + 4} 0 0 1 ${pt(R + 4, n1)}`;
       const pk = D.peakHour, peakDeg = (pk / 24) * 360;
@@ -144,7 +151,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       svg.innerHTML = `
         <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".14"/>
         <circle cx="${cx}" cy="${cy}" r="${(r0 + R) / 2}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-dasharray="3 4"/>
-        <path d="${nightArc}" fill="none" stroke="#B7A1FF" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+        <path d="${nightArc}" fill="none" stroke="${nightStroke}" stroke-width="3" stroke-linecap="round" opacity=".75"/>
         ${ticks}
         ${D.hourly.map((h) => `<path d="${wedge(h.h, Math.max(4, ((R - r0 - 4) * h.all) / max))}" fill="${h.h === pk ? 'var(--ac)' : 'currentColor'}" fill-opacity="${h.h === pk ? 1 : 0.22 + 0.55 * (h.all / max)}" style="transform-origin:${cx}px ${cy}px" data-spoke="${h.h}"/>`).join('')}
         ${labels}
@@ -736,7 +743,7 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
     document.body.append(rig);
     const rigHost = rigStage.querySelector('.slides');
     const stopRig = play(getSafeD(), [slideObj], {
-      mini: true, reducedMotion: true, autoStart: false,
+      mini: true, theme: stage.dataset.edition || theme, reducedMotion: true, autoStart: false,
       els: { stage: rigStage, slides: rigHost, bars: rigStage.querySelector('.bars'), chap: rigStage.querySelector('.chap') },
     });
     try {
@@ -769,35 +776,39 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       });
     }
     // the highlight reel as an MP4, made on this device (reel.js loads only when asked for)
+    el.querySelector('#customPoster')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onCustomPoster?.();
+    });
     const vid = el.querySelector('#video');
     vid?.addEventListener('click', async (e) => {
       e.stopPropagation();
       try {
         const { openReel } = await import('./reel.js');
-        openReel(D, slides, { safeShare: isExportSafe(), includePersonal });
+        openReel(D, slides, { safeShare: isExportSafe(), includePersonal, theme: stage.dataset.edition || theme });
       } catch (err) {
         console.error(err);
         track('reel_failed', { reason: 'load_error', stage: 'opening' });
-        vid.textContent = 'Try again';
+        vid.textContent = UI.tryAgain;
       }
     });
     const btn = el.querySelector('#save');
-    const idle = canShareFiles ? 'Share' : 'Save image';
+    const idle = canShareFiles ? UI.share : UI.saveImage;
     btn.textContent = idle;
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      btn.textContent = 'Rendering…';
+      btn.textContent = UI.rendering;
       try {
         const safe = isExportSafe();
         const name = fileName('poster', safe);
         const method = safe && !safePreview
           ? await exportSafeSlide(slides[i], true, name)
           : await exportImage(el.querySelector('#poster'), name);
-        btn.textContent = method === 'saved' ? (safe ? 'Saved (Safe)' : 'Saved') : idle;
+        btn.textContent = method === 'saved' ? (safe ? UI.savedSafe : UI.saved) : idle;
         track('card_exported', { card_id: 'summary', method });
       } catch (err) {
         if (err?.name !== 'AbortError') console.error(err);
-        btn.textContent = err?.name === 'AbortError' ? idle : 'Try again';
+        btn.textContent = err?.name === 'AbortError' ? idle : UI.tryAgain;
         if (err?.name !== 'AbortError') track('card_export_failed', { card_id: 'summary' });
       }
     });
@@ -862,6 +873,12 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
       if (saveStatus) saveStatus.textContent = safePreview ? 'Safe to Share preview on' : 'Showing personal details';
     }, sig);
     closeBtn?.addEventListener('click', (e) => { e.stopPropagation(); onExit?.(); }, sig);
+    studioBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasPaused = paused;
+      if (!paused) setPaused(true);
+      onStudio?.(slides[i]?.id, () => { if (!wasPaused) setPaused(false); });
+    }, sig);
     document.querySelector('.nav-prev').addEventListener('click', () => go(i - 1), sig);
     document.querySelector('.nav-next').addEventListener('click', () => go(i + 1), sig);
     addEventListener('keydown', (e) => {
@@ -907,5 +924,6 @@ export function play(D, slides, { onExit, start, mini = false, els = null, clock
   }
   stop.pause = (v) => { if (i >= 0 && v !== paused) setPaused(v); };
   stop.go = (n) => go(n);
+  stop.setTheme = (th) => applyEdition(stage, th);
   return stop;
 }

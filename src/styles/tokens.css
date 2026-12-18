@@ -30,6 +30,31 @@
   --serif: 'Apple Garamond', 'Playfair Display', 'Iowan Old Style', 'Garamond', 'Georgia', serif;
   --mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace;
 
+  /* Edition Theme Tokens (Theme 01 Editorial default) */
+  --ed-a: var(--sb-lavender);
+  --ed-b: var(--sb-lime);
+  --ed-c: var(--sb-coral);
+  --ed-d: var(--sb-violet);
+  --ed-night: var(--sb-lavender);
+  --ed-border: rgba(17, 17, 17, 0.16);
+  --ed-font-h: var(--disp);
+
+  /* Theme 02 — After Hours Palette */
+  --ah-obsidian: #0C0D12;
+  --ah-navy: #141827;
+  --ah-ivory: #F2EEE7;
+  --ah-violet: #A78BFA;
+  --ah-ice: #8CD8FF;
+  --ah-rose: #F29CA3;
+
+  /* Theme 03 — The Memory Book Palette */
+  --mb-cream: #F7EBD8;
+  --mb-ink: #342923;
+  --mb-terracotta: #C96C52;
+  --mb-rose: #D9A3A3;
+  --mb-olive: #8A9672;
+  --mb-mustard: #DDB96C;
+
   /* Editorial Geometry & Motion */
   --sb-rule: 1px solid color-mix(in srgb, var(--sb-midnight) 15%, transparent);
   --sb-rule-inv: 1px solid color-mix(in srgb, var(--sb-ivory) 18%, transparent);

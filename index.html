@@ -41,6 +41,7 @@
             <button type="button" class="nav-link-btn" data-demo>Explore Demo</button>
           </nav>
           <div class="sb-nav-act">
+            <button type="button" class="sb-btn sm ghost lang-pill" id="langNav" aria-label="Switch language between English and Hinglish">EN / HI</button>
             <a class="sb-btn sm primary" href="#drop-zone">Create My ScrollBack</a>
           </div>
         </div>
@@ -227,8 +228,8 @@
                 <div class="drop-in">
                   <div class="drop-badge" aria-hidden="true">LOCAL PROCESSING ONLY</div>
                   <div class="drop-text">
-                    <b>Select your Instagram data</b>
-                    <span>Drop your JSON export .zip (or split .zip parts) here to process on your device.</span>
+                    <b id="dropTitle">Select your Instagram data</b>
+                    <span id="dropHint">Drop your JSON export .zip (or split .zip parts) here to process on your device.</span>
                   </div>
                   <div class="drop-actions">
                     <button class="sb-btn md primary" id="pick" type="button">Select ZIP file</button>
@@ -379,17 +380,50 @@ SOFTWARE.</pre>
       <p class="work-note">Processing locally on your device — large archives may take a moment. Nothing is uploaded.</p>
     </main>
 
-    <!-- ready -->
+    <!-- ready & personalisation studio -->
     <main class="screen ready" id="ready" hidden>
-      <div class="ready-card">
-        <div class="ready-who" id="readyWho"></div>
-        <h2 class="ready-h" id="readyH"></h2>
-        <p class="ready-p" id="readyP"></p>
-        <div class="years" id="years" role="group" aria-label="Choose a year"></div>
-        <div class="ready-actions">
-          <button class="sb-btn lg primary" id="play" type="button"></button>
-          <button class="sb-link" id="restart" type="button">Use a different export</button>
+      <div class="ready-card studio-card">
+        <div class="studio-head">
+          <div>
+            <div class="ready-who" id="readyWho"></div>
+            <h2 class="ready-h" id="readyH"></h2>
+            <p class="ready-p" id="readyP"></p>
+          </div>
+          <div class="ready-actions top-go">
+            <button class="sb-btn lg primary" id="play" type="button"></button>
+            <button class="sb-link" id="restart" type="button">Use a different export</button>
+          </div>
         </div>
+        <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+
+        <section class="studio-sec" aria-labelledby="edTitle">
+          <div class="studio-row">
+            <div>
+              <h3 class="studio-h" id="edTitle">Choose visual edition</h3>
+              <p class="studio-sub" id="edSub">Switch edition anytime without re-uploading your export.</p>
+            </div>
+            <div class="lang-switch" id="langSwitch" role="group" aria-label="Story language">
+              <button type="button" data-lang="en" aria-pressed="true">English</button>
+              <button type="button" data-lang="hi" aria-pressed="false">Hinglish</button>
+            </div>
+          </div>
+          <div class="theme-grid" id="themeGrid" role="group" aria-label="Visual themes"></div>
+        </section>
+
+        <details class="seq-box" id="seqBox">
+          <summary class="seq-sum">
+            <span id="seqTitle">Personalise story sequence</span>
+            <strong id="seqCount"></strong>
+          </summary>
+          <div class="seq-body">
+            <div class="seq-bar">
+              <p id="seqNote">Include all available cards or pick favourites for a shorter cut.</p>
+              <button class="sb-btn sm ghost" type="button" id="seqRestore">Restore all cards</button>
+            </div>
+            <div class="seq-grid" id="seqGrid"></div>
+          </div>
+        </details>
+
         <p class="ready-by" id="readyBy"></p>
       </div>
     </main>
@@ -404,6 +438,7 @@ SOFTWARE.</pre>
           <div class="top">
             <span class="chap-wrap"><span class="chap" id="chap"></span></span>
             <span class="tools">
+              <button class="tool" id="studioBtn" aria-label="Change edition or language"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="9" cy="14" r="1.2" fill="currentColor"/><path d="M14.5 14a2 2 0 1 0 2 2"/></svg></button>
               <button class="tool save" id="savecard" aria-label="Save this card as an image"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></button>
               <button class="tool" id="hidenames" aria-pressed="false" aria-label="Preview Safe to Share mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8.8-7 10-4-1.2-7-5-7-10V6l7-3z"/><path d="M9.5 12l1.8 1.8 3.5-3.6"/></svg></button>
               <span class="save-status" id="saveStatus" role="status" aria-live="polite"></span>

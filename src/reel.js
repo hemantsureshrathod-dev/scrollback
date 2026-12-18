@@ -8,6 +8,8 @@
 import { play } from './player.js';
 import { track } from './analytics.js';
 import { BRAND, watermarkLabel } from './config/brand.js';
+import { applyEdition, DEFAULT_THEME_ID } from './config/themes.js';
+import { tDict } from './i18n/strings.js';
 import { redactData, safeFileStem } from './privacy/redact.js';
 import { esc } from './slides.js';
 
@@ -272,7 +274,7 @@ const comesBack = (signal) => new Promise((resolve, reject) => {
  * onPause(true/false) when the page goes to the background (it waits there, and carries on when it is back);
  * signal cancels.
  */
-export async function recordReel(D, slides, { picks, safeShare = true, hideNames = false, onProgress = () => {}, onPause = () => {}, signal } = {}) {
+export async function recordReel(D, slides, { picks, theme = DEFAULT_THEME_ID, safeShare = true, hideNames = false, onProgress = () => {}, onPause = () => {}, signal } = {}) {
   const [{ Output, Mp4OutputFormat, BufferTarget, CanvasSource, QUALITY_HIGH }, { getFontEmbedCSS }, shot] = await Promise.all([import('mediabunny'), import('html-to-image'), import('modern-screenshot')]);
   const plan = reelPlan(slides, picks);
   const starts = [];
@@ -312,8 +314,9 @@ export async function recordReel(D, slides, { picks, safeShare = true, hideNames
   let encoding = null; // the frame still being handed to the encoder
   try {
     await document.fonts.ready;
+    applyEdition(stage, theme);
     stopPlayer = play(Dv, plan.map((p) => p.slide), {
-      mini: true, clock, reducedMotion: false, safeMode: safe, autoStart: false,
+      mini: true, clock, theme, reducedMotion: false, safeMode: safe, autoStart: false,
       els: { stage, slides: host, bars: stage.querySelector('.bars'), chap: stage.querySelector('.chap') },
     });
 
@@ -448,9 +451,11 @@ const takeKilled = () => {
     return info && typeof info === 'object' ? info : {};
   } catch { return null; }
 };
-export async function openReel(D, slides, { safeShare = true, includePersonal = false } = {}) {
+export async function openReel(D, slides, { safeShare = true, includePersonal = false, theme = DEFAULT_THEME_ID } = {}) {
   if (open) return;
   open = true;
+  const RL = tDict(D._lang).ui.reel;
+  const cardNames = tDict(D._lang).cardNames;
   let wantPersonal = !!includePersonal && !safeShare;
   const inApp = IN_APP.test(navigator.userAgent);
   const killedInfo = takeKilled();
@@ -548,10 +553,10 @@ export async function openReel(D, slides, { safeShare = true, includePersonal = 
     job.readyAt = performance.now();
     track('reel_ready', { render_s: Math.round(ms / 1000), size_mb: Math.round(blob.size / 1e5) / 10, cards: job.cards, paused_n: job.pauses, can_share: canShare ? 'yes' : 'no' });
     view(`
-      <h2 class="reel-h" id="reelTitle">Your video is ready</h2>
+      <h2 class="reel-h" id="reelTitle">${esc(RL.readyTitle)}</h2>
       <video class="reel-video" src="${url}" autoplay muted loop playsinline aria-label="Preview of your ${esc(BRAND.name)} video"></video>
-      <p class="reel-p small">${activeSafe ? 'Safe to Share mode applied. ' : ''}No sound, so you can add a song in Instagram.</p>
-      <div class="reel-btns"><button class="btn" type="button" data-save>${canShare ? 'Share video' : 'Save video'}</button><button class="btn ghost" type="button" data-close>Done</button></div>`);
+      <p class="reel-p small">${esc(RL.readySub(activeSafe))}</p>
+      <div class="reel-btns"><button class="btn" type="button" data-save>${esc(canShare ? RL.shareVideo : RL.saveVideo)}</button><button class="btn ghost" type="button" data-close>${esc(RL.done)}</button></div>`);
     const savedWith = (method) => ({ method, cards: job.cards, seconds_to_save: Math.round((performance.now() - job.readyAt) / 1000), save_n: ++job.saves });
     state = 'ready';
     on('[data-close]', leave);
@@ -581,16 +586,16 @@ export async function openReel(D, slides, { safeShare = true, includePersonal = 
     const picked = new Set((lastPicks || defaultPicks(slides)).filter((id) => ids.includes(id)));
     const min = Math.min(MIN_PICKS, ids.length);
     view(`
-      <h2 class="reel-h" id="reelTitle">Pick your cards</h2>
+      <h2 class="reel-h" id="reelTitle">${esc(RL.pickTitle)}</h2>
       ${killed ? '<p class="reel-p reel-warn" role="status">Last time the video stopped partway, most likely because the phone ran out of memory. Try fewer cards, and keep this page open and in front until it’s done.</p>' : ''}
-      <p class="reel-p small" id="reelHint">Your cover, poster and ending are always in. Pick at least ${min} more. More cards make a longer video, and it takes longer to make.</p>
+      <p class="reel-p small" id="reelHint">${esc(RL.pickHint(min))}</p>
       <div class="reel-picks" role="group" aria-labelledby="reelTitle" aria-describedby="reelHint">
-        ${ids.map((id) => `<button type="button" class="reel-pick ${esc(theme[id] || 't-paper')}" data-id="${esc(id)}" aria-pressed="false"><span>${esc(NAMES[id])}</span><i aria-hidden="true"></i></button>`).join('')}
+        ${ids.map((id) => `<button type="button" class="reel-pick ${esc(theme[id] || 't-paper')}" data-id="${esc(id)}" aria-pressed="false"><span>${esc(cardNames[id] || NAMES[id])}</span><i aria-hidden="true"></i></button>`).join('')}
       </div>
-      <label class="reel-safe"><input type="checkbox" data-personal /><span>Include personal info (names, handles, photos &amp; quotes) <small>Safe to Share is on by default.</small></span></label>
+      <label class="reel-safe"><input type="checkbox" data-personal /><span>${esc(RL.safeLabel)} <small>${esc(RL.safeSmall)}</small></span></label>
       <div class="reel-foot">
         <p class="reel-p small reel-count" aria-live="polite"></p>
-        <div class="reel-btns"><button class="btn" type="button" data-make>Make video</button><button class="btn ghost" type="button" data-close>Cancel</button></div>
+        <div class="reel-btns"><button class="btn" type="button" data-make>${esc(RL.makeBtn)}</button><button class="btn ghost" type="button" data-close>${esc(RL.cancelBtn)}</button></div>
       </div>`);
     const count = dlg.querySelector('.reel-count'), makeBtn = dlg.querySelector('[data-make]'), personalBox = dlg.querySelector('[data-personal]');
     if (personalBox) {
@@ -666,6 +671,7 @@ export async function openReel(D, slides, { safeShare = true, includePersonal = 
       const activeSafe = !wantPersonal;
       const blob = await recordReel(D, slides, {
         picks,
+        theme,
         safeShare: activeSafe,
         signal: ctl.signal,
         onPause: (paused) => {

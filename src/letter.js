@@ -1,3 +1,5 @@
+import { resolveLang } from './i18n/strings.js';
+
 const MONTHS_FULL = {
   Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April',
   May: 'May', Jun: 'June', Jul: 'July', Aug: 'August',
@@ -8,6 +10,7 @@ const MONTHS_ARR = Object.values(MONTHS_FULL);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const pl = (n, one, many) => `${fmt(n)} ${Math.round(n) === 1 ? one : many}`;
 const hourText = (h) => (h === 0 ? 'midnight' : h < 12 ? `${h} AM` : h === 12 ? 'noon' : `${h - 12} PM`);
+const hourHi = (h) => (h === 0 ? 'raat 12 baje' : h < 12 ? `${h} baje subah` : h === 12 ? 'dopahar 12 baje' : `${h - 12} baje`);
 const safeThread = (D, name, fallback) => {
   if (D._redacted || !name || name === 'Instagram user' || /^Chat \d+$|^Top conversation$/i.test(name)) {
     return fallback;
@@ -17,14 +20,71 @@ const safeThread = (D, name, fallback) => {
 
 /**
  * Generate a deterministic, rule-based ~60–100 word closing letter from
- * verified user statistics. Operates strictly locally without AI APIs and
- * strips personal identifiers when Safe to Share redaction is active.
+ * verified user statistics. Supports English ('en') and Hinglish ('hi'), runs
+ * locally without AI APIs, and strips identifiers under Safe to Share.
  */
-export function composeLetter(D) {
+export function composeLetter(D, lang = 'en') {
+  const L = resolveLang(lang);
   const t = D.totals || {};
   const pm = D.peakMonth?.m ? (MONTHS_FULL[D.peakMonth.m] || D.peakMonth.m) : '';
   const hasDm = (t.dmTotal || 0) >= 20;
   const hasLikes = (t.likes || 0) >= 20;
+
+  if (L === 'hi') {
+    let p1 = '';
+    if (hasDm && t.dmTotal >= (t.likes || 0)) {
+      const thr = Math.max(1, t.threads || D.threads?.length || 1);
+      p1 = `Tumhara ${D.year} zyada tar baaton mein guzra — ${fmt(thr)} threads mein ${pl(t.dmTotal, 'message', 'messages')} bheje aur paaye, aur sabse zyada activity ${hourHi(D.peakHour ?? 22)}${pm ? ` par rahi, jismein ${pm} sabse busy mahina raha` : ''}.`;
+    } else if (hasLikes) {
+      p1 = `${D.year} ke ${fmt(D.days || 1)} dinon mein tumne ${pl(t.likes, 'like', 'likes')} diye${pm ? ` aur ${pm} sabse active mahina raha` : ''}${hasDm ? `, saath hi inbox mein ${pl(t.dmTotal, 'message', 'messages')} chale` : ''}.`;
+    } else if ((D.allEvents || 0) > 0) {
+      p1 = `${D.year} mein tumhare archive ne ${fmt(D.allEvents)} moments record kiye — jo chhoti chhoti aadaton ko dikhate hain.`;
+    } else {
+      p1 = `Is export mein ${D.year} ki kuch chuni hui yaadein hi darj hain — bas ek halka sa snapshot.`;
+    }
+
+    let p2 = '';
+    if ((D.streak?.days || 0) >= 14 && D.top && !D.top.group) {
+      const label = safeThread(D, D.top.name, 'ek khaas chat');
+      const streakLabel = safeThread(D, D.streak.name, 'ek steady thread');
+      p2 = label === streakLabel
+        ? `${label} inbox ka sabse bada hissa raha, ${fmt(D.top.total)} messages aur lagatar ${fmt(D.streak.days)} din ki streak ke saath.`
+        : `${label} inbox mein sabse aage raha, aur ${streakLabel} ke saath lagatar ${fmt(D.streak.days)} din tak baat hui.`;
+    } else if (D.midnightPerson && D.midnightPerson.count >= 15) {
+      const who = safeThread(D, D.midnightPerson.name, 'ek regular thread');
+      p2 = `Raat 12 se 4 baje ke beech ${who} ke saath ${fmt(D.midnightPerson.count)} late-night messages chale.`;
+    } else if ((D.reelsTraded || 0) >= 30) {
+      p2 = `Feed bhi chalta raha — poore saal mein ${fmt(D.reelsTraded)} reels idhar se udhar forward huin.`;
+    } else if (D.top && D.top.total >= 20) {
+      const label = safeThread(D, D.top.name, 'ek conversation');
+      p2 = `${label} mein tumhare saal ke ${pl(D.top.total, 'message', 'messages')} record hue.`;
+    } else if ((t.saved || 0) >= 15) {
+      p2 = `Raaste mein tumne ${pl(t.saved, 'post', 'posts')} save karke rakh li taaki baad mein dekh sako.`;
+    }
+
+    let p3 = '';
+    if (D.comeback && D.comeback.gapDays >= 30) {
+      const who = safeThread(D, D.comeback.name, 'ek purani baat');
+      const retMo = MONTHS_ARR[D.comeback.returnedMonth] || 'baad ke mahinon';
+      p3 = `${fmt(D.comeback.gapDays)} shaant dinon ke baad, ${who} ${retMo} mein phir se active hui.`;
+    } else if (D.emoji?.dm?.[0] && (t.stories || 0) >= 8) {
+      p3 = `${D.emoji.dm[0].e} tumhara sabse pasandida reaction raha, aur tumne ${pl(t.stories, 'story', 'stories')} bhi share kin.`;
+    } else if ((t.saved || 0) >= 25 && !p2.includes('save')) {
+      p3 = `Chupke se ${fmt(t.saved)} pasandida posts tumhare bookmarks mein jama hoti gaye.`;
+    } else if ((t.stories || 0) >= 10) {
+      p3 = `Apne feed par tumne poore saal mein ${pl(t.stories, 'story', 'stories')} share ki.`;
+    }
+
+    return {
+      greeting: 'Tumhare saal ke naam,',
+      paragraphs: [p1, p2, p3].filter(Boolean),
+      closing: [
+        'In sab numbers ke peeche ek poora saal tha jo sirf tumhara tha.',
+        'Aur yeh sirf woh hissa hai jo tumhari screen ko yaad raha.',
+        '— ScrollBack',
+      ],
+    };
+  }
 
   let p1 = '';
   if (hasDm && t.dmTotal >= (t.likes || 0)) {
@@ -72,10 +132,9 @@ export function composeLetter(D) {
     p3 = `In your own corner of the feed, you shared ${pl(t.stories, 'story', 'stories')} across the months.`;
   }
 
-  const body = [p1, p2, p3].filter(Boolean);
   return {
     greeting: 'Dear you,',
-    paragraphs: body,
+    paragraphs: [p1, p2, p3].filter(Boolean),
     closing: [
       'Behind all those numbers was a year that belonged entirely to you.',
       'And this was just the part your screen remembered.',

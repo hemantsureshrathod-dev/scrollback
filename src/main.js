@@ -1,4 +1,4 @@
-// ScrollBack: landing → reading the export → ready → the story.
+// ScrollBack: landing → reading the export → personalise studio → the story.
 // Everything happens in this tab; the export is never uploaded anywhere.
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/instrument-sans/index.css';
@@ -6,10 +6,13 @@ import './styles/tokens.css';
 import './style.css';
 import { zipSource, fileSource, readDroppedEntries, makeSource } from './ingest/source.js';
 import { load, years as yearsOf, defaultYear, summarize, attachMedia } from './ingest/extract.js';
-import { derive, storyFor, fmt, esc } from './slides.js';
+import { derive, repersonalise, storyFor, fmt, esc } from './slides.js';
 import { play } from './player.js';
 import { demoYear } from './demo.js';
 import { BRAND, publicShareUrl } from './config/brand.js';
+import { DEFAULT_THEME_ID, THEME_LIST, resolveTheme } from './config/themes.js';
+import { tDict, resolveLang } from './i18n/strings.js';
+import { POSTER_LAYOUTS, availablePosterMetrics, resolvePosterSelection, resolveSequence } from './config/poster.js';
 import { track } from './analytics.js';
 import { QUOTES } from './quotes.js';
 
@@ -17,11 +20,19 @@ const $ = (id) => document.getElementById(id);
 const screens = { landing: $('landing'), work: $('work'), ready: $('ready'), player: $('player') };
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const q = new URLSearchParams(location.search);
 
-let raw = null;          // the parsed export, kept so switching year doesn't re-read it
+let raw = null;          // the parsed export, kept so switching year/theme/lang doesn't re-read it
 let D = null;            // the year being shown
 let revokeMedia = null;
 let stop = null;
+let readyYears = [];
+let prefs = {
+  theme: resolveTheme(q.get('theme') || DEFAULT_THEME_ID).id,
+  lang: resolveLang(q.get('lang') || 'en'),
+  poster: null,          // { layout, metrics }
+  sequence: null,        // array of active slide IDs or null (all)
+};
 
 function show(name) {
   for (const [k, el] of Object.entries(screens)) el.hidden = k !== name;
@@ -29,21 +40,32 @@ function show(name) {
   scrollTo({ top: 0, behavior: 'instant' });
 }
 
-// ---------- landing ----------
-const ERRORS = {
-  html: "This export is in <b>HTML</b>, which is Instagram’s default. Create a new export: <b>Export your information → Create export</b>, set <b>Format → JSON</b>, then <b>Start export</b>.",
-  empty: "No Instagram data was found in that file. Make sure it’s the JSON zip Instagram emailed you.",
-  unknown: "That doesn’t look like an Instagram export. Look for a zip named like <b>instagram-yourname-2026-…</b>.",
-  thin: "There isn’t enough activity in this export to build a year in review. An export with Date range set to <b>All time</b> works best.",
-  zip: "That zip couldn’t be opened. It may still be downloading or got cut short — try downloading it again.",
-  limit: "One of the files inside that archive exceeded ScrollBack’s decompression safety limit. Make sure it’s a genuine Instagram JSON export with Media quality set to Low.",
-  crash: 'Something went wrong while reading that archive. Try again, or download the export again.',
-};
+// ---------- landing localisation & failure handling ----------
+function applyLandingLang() {
+  const UI = tDict(prefs.lang).ui;
+  const UP = UI.upload;
+  if ($('dropTitle')) $('dropTitle').textContent = UP.dropTitle;
+  if ($('dropHint')) $('dropHint').textContent = UP.dropHint;
+  if ($('pick')) $('pick').textContent = UP.pickZip;
+  if ($('pickDir')) $('pickDir').textContent = UP.pickDir;
+  if ($('privH')) $('privH').innerHTML = prefs.lang === 'hi' ? 'Tumhari yaadein <em>sirf tumhari hain.</em>' : 'Your memories <em>belong to you.</em>';
+  if ($('langNav')) {
+    $('langNav').textContent = prefs.lang === 'hi' ? 'HI / EN' : 'EN / HI';
+    $('langNav').setAttribute('aria-pressed', String(prefs.lang === 'hi'));
+  }
+}
+$('langNav')?.addEventListener('click', () => {
+  prefs.lang = prefs.lang === 'en' ? 'hi' : 'en';
+  applyLandingLang();
+});
+applyLandingLang();
+
 function fail(code) {
-  track('report_failed', { reason: ERRORS[code] ? code : 'crash' });
+  const errs = tDict(prefs.lang).ui.errors;
+  track('report_failed', { reason: errs[code] ? code : 'crash' });
   show('landing');
   const e = $('err');
-  e.innerHTML = ERRORS[code] || ERRORS.crash;
+  e.innerHTML = errs[code] || errs.crash;
   e.hidden = false;
   $('drop').scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
 }
@@ -62,20 +84,16 @@ $('dir').onchange = () => {
 $('pickHero').onclick = () => $('file').click();
 $('demo').onclick = () => { track('demo_started', { from: 'hero' }); startDemo(); };
 document.querySelectorAll('[data-demo]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'nav' }); startDemo(); }));
-// sticky top bar border on scroll
 new IntersectionObserver(([e]) => $('ltop')?.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.top < 0))
   .observe(document.querySelector('.hero-cta'));
-// each preview card on the landing plays that card from the demo year
 document.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'tile' }); startDemo(b.dataset.card); }));
-$('restart').onclick = () => { cleanup(); show('landing'); };
+$('restart').onclick = () => { cleanup(); prefs.sequence = null; prefs.poster = null; show('landing'); };
 
-// Open Source Licenses modal
 const licDlg = $('licensesDlg');
 $('openLicenses')?.addEventListener('click', () => licDlg?.showModal());
 $('closeLicenses')?.addEventListener('click', () => licDlg?.close());
 licDlg?.addEventListener('click', (e) => { if (e.target === licDlg) licDlg.close(); });
 
-// drop anywhere on the landing page
 let depth = 0;
 addEventListener('dragenter', (e) => { if (screens.landing.hidden) return; e.preventDefault(); depth++; document.body.classList.add('dragging'); });
 addEventListener('dragover', (e) => { if (!screens.landing.hidden) e.preventDefault(); });
@@ -90,29 +108,25 @@ addEventListener('drop', async (e) => {
 });
 
 // ---------- reading ----------
-const STEPS = [
-  ['open', 'Opening your archive', 'Rewinding your year…'],
-  ['files', 'Reading likes, saves, stories & posts', 'Finding your little moments…'],
-  ['messages', 'Reading your conversations', 'Finding your little moments…'],
-  ['count', 'Counting your year', 'Putting your story together…'],
-  ['photos', 'Picking out your photos', 'Putting your story together…'],
-];
 function progressUI() {
-  $('workSteps').innerHTML = STEPS.map(([k, t]) => `<li data-k="${k}"><i></i><span>${t}</span><em></em></li>`).join('');
+  const steps = tDict(prefs.lang).ui.steps;
+  $('workSteps').innerHTML = steps.map(([k, t]) => `<li data-k="${k}"><i></i><span>${esc(t)}</span><em></em></li>`).join('');
   $('workBar').style.transform = 'scaleX(0)';
-  const order = STEPS.map((s) => s[0]);
+  const order = steps.map((s) => s[0]);
   return (step, note, frac = 0) => {
     const at = order.indexOf(step);
     $('workSteps').querySelectorAll('li').forEach((li, k) => { li.className = k < at ? 'done' : k === at ? 'now' : ''; });
     if (note != null) $('workSteps').children[at].querySelector('em').textContent = note;
-    $('workH').textContent = STEPS[at][1];
-    if ($('workSub')) $('workSub').textContent = STEPS[at][2];
+    $('workH').textContent = steps[at][1];
+    if ($('workSub')) $('workSub').textContent = steps[at][2];
     $('workBar').style.transform = `scaleX(${(at + Math.min(1, frac)) / order.length})`;
   };
 }
 
 async function open({ files, items, source }) {
   cleanup();
+  prefs.sequence = null;
+  prefs.poster = null;
   $('err').hidden = true;
   show('work');
   const step = progressUI();
@@ -150,55 +164,284 @@ async function pickYear(year) {
   revokeMedia?.();
   const data = summarize(raw, { year, tz });
   revokeMedia = await attachMedia(raw, data);
-  D = derive(data);
+  D = derive(data, { lang: prefs.lang, poster: prefs.poster });
 }
 
-// ---------- ready ----------
+// ---------- Personalisation Studio (#ready) ----------
+function activeSlides() {
+  const all = storyFor(D);
+  return resolveSequence(all, prefs.sequence);
+}
+
+function syncStudioText() {
+  const lang = prefs.lang;
+  const UI = tDict(lang).ui;
+  const cardNames = tDict(lang).cardNames;
+  const all = storyFor(D);
+  const seq = activeSlides();
+  const first = (D.profile.name || '').trim().split(/\s+/)[0] || D.profile.username || 'there';
+
+  $('readyWho').innerHTML = `${D.profile.avatar ? `<img class="ready-av" src="${esc(D.profile.avatar)}" alt="">` : ''}<span>${D.demo ? esc(UI.demoNote) : `@${esc(D.profile.username || 'you')}`}</span>`;
+  $('readyH').innerHTML = lang === 'hi' ? `Namaste ${esc(first)}.` : `Hey ${esc(first)}.`;
+  $('readyP').textContent = lang === 'hi'
+    ? `${D.year} tayyar hai: ${seq.length} cards, ${fmt(D.totals.likes + D.totals.dmTotal + D.totals.saved + D.totals.stories)} moments se bana.`
+    : `${D.year} is ready: ${seq.length} cards, built from ${fmt(D.totals.likes + D.totals.dmTotal + D.totals.saved + D.totals.stories)} moments in your export.`;
+  $('play').innerHTML = `${esc(UI.playStory(D.year))} <span aria-hidden="true">→</span>`;
+  $('restart').textContent = UI.changeExport;
+  $('edTitle').textContent = UI.chooseEdition;
+  $('edSub').textContent = UI.studioSub;
+  $('seqTitle').textContent = UI.customiseSequence;
+  $('seqNote').textContent = UI.customiseSequenceNote;
+  $('seqRestore').textContent = UI.restoreDefault;
+  $('seqCount').textContent = UI.selectedCount(seq.length, all.length);
+
+  // Language pills
+  $('langSwitch')?.querySelectorAll('button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  });
+
+  // Render 3 Edition Preview Cards with purely synthetic preview samples (never personal export data)
+  $('themeGrid').innerHTML = THEME_LIST.map((T) => `
+    <button type="button" class="ed-preview pv-${esc(T.id)}" data-theme="${esc(T.id)}" aria-pressed="${prefs.theme === T.id}">
+      <div class="pv-top">
+        <span class="pv-num">${T.number}</span>
+        <div class="pv-swatches" aria-hidden="true">${T.palette.map((hex) => `<i style="background:${hex}"></i>`).join('')}</div>
+      </div>
+      <div class="pv-sample" aria-hidden="true">
+        <span class="pv-yr">${D.year} PREVIEW</span>
+        <strong class="pv-stat">${T.preview.stat}</strong>
+        <span class="pv-unit">${esc(T.preview.unit[lang])}</span>
+      </div>
+      <div class="pv-meta">
+        <h4>${esc(T.name[lang])}</h4>
+        <p>${esc(T.tagline[lang])}</p>
+        <small>${esc(T.preview.note[lang])}</small>
+      </div>
+    </button>`).join('');
+
+  $('themeGrid').querySelectorAll('[data-theme]').forEach((btn) => {
+    btn.onclick = () => {
+      prefs.theme = resolveTheme(btn.dataset.theme).id;
+      syncStudioText();
+    };
+  });
+
+  // Story sequence selector grid
+  const activeSet = new Set(seq.map((s) => s.id));
+  const middleAll = all.filter((s) => s.id !== 'cover' && s.id !== 'summary');
+  const minMiddle = Math.min(3, middleAll.length);
+  $('seqGrid').innerHTML = all.map((s) => {
+    const locked = s.id === 'cover' || s.id === 'summary';
+    const checked = activeSet.has(s.id);
+    return `
+      <label class="seq-chip${locked ? ' locked' : ''}">
+        <input type="checkbox" data-sid="${esc(s.id)}" ${checked ? 'checked' : ''} ${locked ? 'disabled' : ''} />
+        <span>${esc(cardNames[s.id] || s.id)}</span>
+      </label>`;
+  }).join('');
+
+  $('seqGrid').querySelectorAll('input[data-sid]:not(:disabled)').forEach((cb) => {
+    cb.onchange = () => {
+      const checkedIds = [...$('seqGrid').querySelectorAll('input[data-sid]:checked')].map((x) => x.dataset.sid);
+      const midCount = checkedIds.filter((id) => id !== 'cover' && id !== 'summary').length;
+      if (midCount < minMiddle) {
+        cb.checked = true;
+        toast(lang === 'hi' ? `Kam se kam ${minMiddle} middle cards chuno.` : `Keep at least ${minMiddle} story cards.`);
+        return;
+      }
+      prefs.sequence = checkedIds.length === all.length ? null : checkedIds;
+      $('seqCount').textContent = UI.selectedCount(checkedIds.length, all.length);
+      $('readyP').textContent = lang === 'hi'
+        ? `${D.year} tayyar hai: ${checkedIds.length} cards, ${fmt(D.totals.likes + D.totals.dmTotal + D.totals.saved + D.totals.stories)} moments se bana.`
+        : `${D.year} is ready: ${checkedIds.length} cards, built from ${fmt(D.totals.likes + D.totals.dmTotal + D.totals.saved + D.totals.stories)} moments in your export.`;
+    };
+  });
+}
+
 function ready(years = []) {
   show('ready');
-  const first = (D.profile.name || '').trim().split(/\s+/)[0] || D.profile.username || 'there';
-  const cards = storyFor(D).length;
-  $('readyWho').innerHTML = `${D.profile.avatar ? `<img class="ready-av" src="${esc(D.profile.avatar)}" alt="">` : ''}<span>@${esc(D.profile.username || 'you')}</span>`;
-  $('readyH').innerHTML = `Hey ${esc(first)}.`;
-  $('readyP').textContent = `${D.year} is ready: ${cards} cards, built from ${fmt(D.totals.likes + D.totals.dmTotal + D.totals.saved + D.totals.stories)} moments in your export. Tap through it like a story; hold to pause.`;
+  readyYears = years;
   $('years').innerHTML = years.length > 1 ? years.map((y) => `<button type="button" data-y="${y}" aria-pressed="${y === D.year}">${y}</button>`).join('') : '';
   $('years').querySelectorAll('button').forEach((b) => (b.onclick = async () => {
     b.textContent = '…';
     await pickYear(+b.dataset.y);
     ready(years);
   }));
-  $('play').innerHTML = `Play my ${D.year} <span aria-hidden="true">→</span>`;
+  $('langSwitch')?.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      prefs.lang = resolveLang(b.dataset.lang);
+      D = repersonalise(D, { lang: prefs.lang, poster: prefs.poster });
+      applyLandingLang();
+      syncStudioText();
+    };
+  });
+  $('seqRestore').onclick = () => {
+    prefs.sequence = null;
+    syncStudioText();
+  };
+  syncStudioText();
   $('play').onclick = () => startStory();
   $('play').focus({ preventScroll: true });
-  readyYears = years;
 }
-let readyYears = [];
+
+// ---------- In-player Studio & Poster Customisation Dialog ----------
+function openCustomModal({ mode = 'studio', currentId = 'cover', onDone }) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'lic-dlg studio-dlg';
+  dlg.setAttribute('aria-labelledby', 'custTitle');
+  document.body.append(dlg);
+  dlg.addEventListener('keydown', (e) => e.stopPropagation(), true);
+  dlg.addEventListener('pointerdown', (e) => e.stopPropagation());
+  dlg.addEventListener('pointerup', (e) => e.stopPropagation());
+
+  const renderModal = () => {
+    const lang = prefs.lang;
+    const UI = tDict(lang).ui;
+    const P = resolvePosterSelection(D, prefs.poster, lang);
+    const layouts = tDict(lang).posterLayouts;
+    const avail = availablePosterMetrics(D, lang);
+    const allCards = storyFor(D);
+    const seqIds = new Set(activeSlides().map((s) => s.id));
+    const cardNames = tDict(lang).cardNames;
+    const middleAll = allCards.filter((s) => s.id !== 'cover' && s.id !== 'summary');
+    const minMid = Math.min(3, middleAll.length);
+
+    dlg.innerHTML = `
+      <div class="lic-in">
+        <div class="lic-top">
+          <h2 id="custTitle">${esc(mode === 'poster' ? UI.posterCustomise : UI.studioBtn)}</h2>
+          <button type="button" class="lic-close" data-close aria-label="Close">✕</button>
+        </div>
+        <div class="cust-block">
+          <span class="cust-lbl">${esc(UI.chooseEdition)}</span>
+          <div class="cust-pills">
+            ${THEME_LIST.map((T) => `<button type="button" class="cust-pill" data-th="${esc(T.id)}" aria-pressed="${prefs.theme === T.id}">${esc(T.name[lang])}</button>`).join('')}
+          </div>
+        </div>
+        <div class="cust-block">
+          <span class="cust-lbl">${esc(UI.chooseLang)}</span>
+          <div class="cust-pills">
+            <button type="button" class="cust-pill" data-lg="en" aria-pressed="${lang === 'en'}">English</button>
+            <button type="button" class="cust-pill" data-lg="hi" aria-pressed="${lang === 'hi'}">Hinglish</button>
+          </div>
+        </div>
+        ${mode === 'poster' ? `
+          <div class="cust-block">
+            <span class="cust-lbl">${esc(UI.posterLayout)}</span>
+            <div class="cust-layouts">
+              ${POSTER_LAYOUTS.map((id) => `<button type="button" class="cust-lay" data-lay="${id}" aria-pressed="${P.layout === id}"><b>${esc(layouts[id].name)}</b><small>${esc(layouts[id].desc)} (max ${layouts[id].max})</small></button>`).join('')}
+            </div>
+          </div>
+          <div class="cust-block">
+            <span class="cust-lbl">${esc(UI.posterMetrics)} · ${P.selectedIds.length}/${P.max}</span>
+            <p class="lic-sub">${esc(UI.posterLimitNote(P.max))}</p>
+            <div class="cust-metrics">
+              ${avail.map((m) => `<label class="seq-chip"><input type="checkbox" data-pm="${esc(m.id)}" ${P.selectedIds.includes(m.id) ? 'checked' : ''} /><span>${esc(m.label)}</span></label>`).join('')}
+            </div>
+          </div>
+        ` : `
+          <div class="cust-block">
+            <span class="cust-lbl">${esc(UI.customiseSequence)} (${seqIds.size}/${allCards.length})</span>
+            <div class="cust-metrics">
+              ${allCards.map((s) => {
+                const locked = s.id === 'cover' || s.id === 'summary';
+                return `<label class="seq-chip${locked ? ' locked' : ''}"><input type="checkbox" data-cs="${esc(s.id)}" ${seqIds.has(s.id) ? 'checked' : ''} ${locked ? 'disabled' : ''} /><span>${esc(cardNames[s.id] || s.id)}</span></label>`;
+              }).join('')}
+            </div>
+          </div>
+        `}
+        <div class="cust-foot">
+          ${mode !== 'poster' ? `<button type="button" class="sb-btn sm ghost" data-reset>${esc(UI.restoreDefault)}</button>` : '<span></span>'}
+          <button type="button" class="sb-btn md primary" data-close>${esc(lang === 'hi' ? 'Ho gaya' : 'Done')}</button>
+        </div>
+      </div>`;
+
+    dlg.querySelectorAll('[data-th]').forEach((b) => (b.onclick = () => {
+      prefs.theme = resolveTheme(b.dataset.th).id;
+      stop?.setTheme?.(prefs.theme);
+      renderModal();
+    }));
+    dlg.querySelectorAll('[data-lg]').forEach((b) => (b.onclick = () => {
+      prefs.lang = resolveLang(b.dataset.lg);
+      D = repersonalise(D, { lang: prefs.lang, poster: prefs.poster });
+      applyLandingLang();
+      renderModal();
+    }));
+    dlg.querySelectorAll('[data-lay]').forEach((b) => (b.onclick = () => {
+      const prev = resolvePosterSelection(D, prefs.poster, prefs.lang);
+      const nextLay = b.dataset.lay;
+      const max = tDict(prefs.lang).posterLayouts[nextLay].max;
+      prefs.poster = { layout: nextLay, metrics: prev.selectedIds.slice(0, max) };
+      D = repersonalise(D, { poster: prefs.poster });
+      renderModal();
+    }));
+    dlg.querySelectorAll('[data-pm]').forEach((cb) => (cb.onchange = () => {
+      const Pnow = resolvePosterSelection(D, prefs.poster, prefs.lang);
+      const picked = [...dlg.querySelectorAll('[data-pm]:checked')].map((x) => x.dataset.pm);
+      if (picked.length > Pnow.max) { cb.checked = false; toast(UI.posterLimitNote(Pnow.max)); return; }
+      if (picked.length < 1) { cb.checked = true; return; }
+      prefs.poster = { layout: Pnow.layout, metrics: picked };
+      D = repersonalise(D, { poster: prefs.poster });
+      dlg.querySelector('.cust-lbl:last-of-type')?.scrollIntoView?.({ block: 'nearest' });
+      renderModal();
+    }));
+    dlg.querySelectorAll('[data-cs]:not(:disabled)').forEach((cb) => (cb.onchange = () => {
+      const picked = [...dlg.querySelectorAll('[data-cs]:checked')].map((x) => x.dataset.cs);
+      if (picked.filter((id) => id !== 'cover' && id !== 'summary').length < minMid) { cb.checked = true; return; }
+      prefs.sequence = picked.length === allCards.length ? null : picked;
+      renderModal();
+    }));
+    dlg.querySelector('[data-reset]')?.addEventListener('click', () => { prefs.sequence = null; renderModal(); });
+    dlg.querySelectorAll('[data-close]').forEach((b) => (b.onclick = finish));
+  };
+
+  const finish = () => {
+    dlg.close();
+    dlg.remove();
+    startStory(currentId);
+    onDone?.();
+  };
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(); });
+  renderModal();
+  dlg.showModal();
+}
 
 // ---------- the story ----------
 function startStory(startAt) {
   if (!D?.demo) track('report_viewed');
   show('player');
-  // in the demo the close control is a labelled pill, so nobody has to guess how to leave
   const demo = !!D?.demo;
   $('stage').toggleAttribute('data-demo', demo);
-  $('close').setAttribute('aria-label', demo ? 'Exit the demo' : 'Close the story');
+  const UI = tDict(D._lang).ui;
+  $('close').setAttribute('aria-label', demo ? UI.exitDemo : UI.close);
+  if ($('player .hint')) $('player .hint').textContent = UI.playerHint;
+  const seq = activeSlides();
+  const target = seq.some((s) => s.id === startAt) ? startAt : seq[0]?.id;
   stop?.();
-  stop = play(D, storyFor(D), { start: startAt, onExit: exitStory });
+  stop = play(D, seq, {
+    start: target,
+    theme: prefs.theme,
+    onExit: exitStory,
+    onStudio: (curId, resume) => openCustomModal({ mode: 'studio', currentId: curId, onDone: resume }),
+    onCustomPoster: () => openCustomModal({ mode: 'poster', currentId: 'summary' }),
+  });
   $('stage').focus({ preventScroll: true });
 }
 function exitStory() {
   stop?.(); stop = null;
-  if (D?.demo) { show('landing'); scrollTo({ top: landingY, behavior: 'instant' }); D = null; return; }
+  if (D?.demo) { ready([]); return; }
   ready(readyYears);
 }
 let landingY = 0;
 async function startDemo(startAt) {
   landingY = screens.landing.hidden ? 0 : scrollY;
   cleanup();
-  // dev only: ?demo=lk plays the fictional Sri Lankan year used for the promo video
+  prefs.sequence = null;
+  prefs.poster = null;
   const year = import.meta.env.DEV && q.get('demo') === 'lk' ? (await import('./dev/lankaDemo.js')).lankaYear() : demoYear();
-  D = derive(year);
-  startStory(startAt);
+  D = derive(year, { lang: prefs.lang, poster: prefs.poster });
+  if (startAt) startStory(startAt);
+  else ready([]);
 }
 function cleanup() {
   stop?.(); stop = null;
@@ -213,9 +456,7 @@ function cleanup() {
   if ($('readyBy')) $('readyBy').innerHTML = `${esc(BRAND.name)} runs locally in your browser with zero tracking. <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>.`;
 })();
 
-// ---------- the hero phone plays real cards from the demo year ----------
-// Same slides, same motion as the story: a mini copy of the stage, drawn at the real 390px width and
-// scaled down to fit the phone. It pauses while off screen and sits still for reduced motion.
+// ---------- hero phone mini stage ----------
 function heroPhone() {
   const screen = document.querySelector('.ph-screen');
   if (!screen) return;
@@ -244,9 +485,8 @@ function heroPhone() {
 }
 heroPhone();
 
-// ---------- the landing's little cards ----------
+// ---------- subtle hero parallax ----------
 (function decorate() {
-  // the hero collage shifts subtly toward the pointer
   const fan = $('fan');
   if (fan && !reduced && matchMedia('(pointer: fine)').matches) {
     addEventListener('pointermove', (e) => {
@@ -258,8 +498,7 @@ heroPhone();
   }
 })();
 
-// ---------- spreading it ----------
-// Only the site's own address is shared. Nothing from anyone's export ever goes into these.
+// ---------- share & calendar reminder ----------
 const SHARE_TEXT = `${BRAND.name} — ${BRAND.tagline} ${BRAND.description} Everything runs locally in your browser.`;
 function toast(msg) {
   const t = $('toast');
@@ -292,7 +531,6 @@ if ($('xLink')) {
   $('xLink').onclick = () => track('site_shared', { method: 'x' });
 }
 
-// a calendar reminder for when the export is ready, made right here as a file
 $('remind').onclick = () => {
   const url = publicShareUrl();
   const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(19, 0, 0, 0);
@@ -309,7 +547,6 @@ $('remind').onclick = () => {
   track('reminder_added');
 };
 
-// inside Instagram's, TikTok's or another app's own browser, picking a big zip is unreliable
 (function inApp() {
   const ua = navigator.userAgent;
   const app = /Instagram/.test(ua) ? 'Instagram' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook' : /musical_ly|BytedanceWebview|TikTok/i.test(ua) ? 'TikTok'
@@ -319,7 +556,6 @@ $('remind').onclick = () => {
   $('inapp').hidden = false;
 })();
 
-// real quotes from src/quotes.js; the section stays hidden until there are some
 const safeHref = (u) => {
   try { const p = new URL(u); return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : ''; } catch { return ''; }
 };
@@ -331,18 +567,14 @@ if (QUOTES.length) {
   $('quotes').hidden = false;
 }
 
-// deep links for trying things out: ?demo, ?demo&card=<card id>
-const q = new URLSearchParams(location.search);
 if (q.has('demo')) startDemo(q.get('card') ?? q.get('s'));
 else if (import.meta.env.DEV && q.has('persona')) openPersona(q.get('persona'));
 else show('landing');
 
-// dev only: open one of the fake extremes from src/dev/personas.js (?persona=long-names)
 async function openPersona(id) {
   const [{ fakeExport }, { PERSONAS }] = await Promise.all([import('./dev/fakeExport.js'), import('./dev/personas.js')]);
   const files = fakeExport(PERSONAS[id] || {});
   await open({ source: makeSource(files, [...files.keys()].slice(0, 1)) });
 }
 
-// local testing hook: feed files in without the picker
-if (import.meta.env.DEV) window.__scrollbackApp = { open, openPersona, startDemo, startStory, ids: () => storyFor(D).map((s) => s.id), get D() { return D; } };
+if (import.meta.env.DEV) window.__scrollbackApp = { open, openPersona, startDemo, startStory, ids: () => activeSlides().map((s) => s.id), get D() { return D; } };

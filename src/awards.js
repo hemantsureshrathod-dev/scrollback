@@ -1,10 +1,12 @@
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
+import { tDict, resolveLang } from './i18n/strings.js';
 
 /**
  * Compute deterministic, evidence-backed personal ScrollBack awards from
  * verified local user metrics. Never fabricates global ranks or percentiles.
  */
-export function computeAwards(D) {
+export function computeAwards(D, lang = 'en') {
+  const L = resolveLang(lang);
+  const A = tDict(L).awards;
   const t = D.totals || {};
   const list = [];
 
@@ -12,29 +14,27 @@ export function computeAwards(D) {
   if (midnightCount >= 25) {
     list.push({
       id: 'midnight',
-      title: 'Midnight Messenger',
-      category: 'HOURS & RHYTHM',
-      evidence: t.lateNightSent >= 25
-        ? `${fmt(t.lateNightSent)} DMs sent (12–4 AM)`
-        : `${fmt(D.midnightPerson.count)} late-night DMs logged`,
+      title: A.midnight.title,
+      category: A.midnight.cat,
+      evidence: t.lateNightSent >= 25 ? A.midnight.evDms(t.lateNightSent) : A.midnight.evLogs(D.midnightPerson.count),
     });
   }
 
   if ((t.reelsSent || 0) >= 40) {
     list.push({
       id: 'reels',
-      title: 'Reel Distributor',
-      category: 'MOTION & SHARING',
-      evidence: `${fmt(t.reelsSent)} reels forwarded`,
+      title: A.reels.title,
+      category: A.reels.cat,
+      evidence: A.reels.ev(t.reelsSent),
     });
   }
 
   if ((D.streak?.days || 0) >= 14) {
     list.push({
       id: 'streak',
-      title: 'Conversation Marathoner',
-      category: 'INBOX CONSISTENCY',
-      evidence: `${fmt(D.streak.days)}-day consecutive streak`,
+      title: A.streak.title,
+      category: A.streak.cat,
+      evidence: A.streak.ev(D.streak.days),
     });
   }
 
@@ -43,52 +43,52 @@ export function computeAwards(D) {
   if (emojiSum >= 80 && topEmoji) {
     list.push({
       id: 'emoji',
-      title: 'Emoji Enthusiast',
-      category: 'EXPRESSION',
-      evidence: `${topEmoji.e} used ${fmt(topEmoji.count)}× in DMs`,
+      title: A.emoji.title,
+      category: A.emoji.cat,
+      evidence: A.emoji.ev(topEmoji.e, topEmoji.count),
     });
   }
 
   if ((t.saved || 0) >= 60) {
     list.push({
       id: 'saver',
-      title: 'Serial Saver',
-      category: 'BOOKMARKS',
-      evidence: `${fmt(t.saved)} posts archived`,
+      title: A.saver.title,
+      category: A.saver.cat,
+      evidence: A.saver.ev(t.saved),
     });
   }
 
   if ((t.stories || 0) >= 15) {
     list.push({
       id: 'stories',
-      title: 'Story Regular',
-      category: 'PUBLISHING',
-      evidence: `${fmt(t.stories)} stories shared`,
+      title: A.stories.title,
+      category: A.stories.cat,
+      evidence: A.stories.ev(t.stories),
     });
   }
 
   if ((t.comments || 0) >= 30) {
     list.push({
       id: 'comments',
-      title: 'Comment Section Regular',
-      category: 'PUBLIC VOICE',
-      evidence: `${fmt(t.comments)} comments posted`,
+      title: A.comments.title,
+      category: A.comments.cat,
+      evidence: A.comments.ev(t.comments),
     });
   }
 
   if ((t.activeDays || 0) >= 180) {
     list.push({
       id: 'archivist',
-      title: 'Digital Archivist',
-      category: 'PRESENCE',
-      evidence: `${fmt(t.activeDays)} active days logged`,
+      title: A.archivist.title,
+      category: A.archivist.cat,
+      evidence: A.archivist.evDays(t.activeDays),
     });
   } else if ((t.musicSaved || 0) >= 15) {
     list.push({
       id: 'archivist',
-      title: 'Soundtrack Collector',
-      category: 'AUDIO',
-      evidence: `${fmt(t.musicSaved)} tracks bookmarked`,
+      title: A.archivist.titleAudio,
+      category: A.archivist.catAudio,
+      evidence: A.archivist.evAudio(t.musicSaved),
     });
   }
 

@@ -98,11 +98,12 @@ export function redactData(D) {
   R.places = [];
   R.linkDomains = [];
 
-  // 8. Recompute archetype, awards, and year-end letter against redacted names/handles
-  R.archetype = persona(R);
+  // 8. Recompute archetype, awards, and year-end letter in active language against redacted names/handles
+  const lang = R._lang || 'en';
+  R.archetype = persona(R, lang);
   R.traits = R.archetype.traits;
-  R.awards = computeAwards(R);
-  R.letter = composeLetter(R);
+  R.awards = computeAwards(R, lang);
+  R.letter = composeLetter(R, lang);
 
   return R;
 }
