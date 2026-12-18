@@ -18,6 +18,7 @@ import { demoYear } from './demo.js';
 import { BRAND, publicShareUrl } from './config/brand.js';
 import { DEFAULT_THEME_ID, THEME_LIST, resolveTheme } from './config/themes.js';
 import { tDict, resolveLang } from './i18n/strings.js';
+import { LANDING_COPY } from './i18n/landing.js';
 import { POSTER_LAYOUTS, availablePosterMetrics, resolvePosterSelection, resolveSequence } from './config/poster.js';
 import { track } from './analytics.js';
 import { QUOTES } from './quotes.js';
@@ -48,11 +49,65 @@ function show(name) {
   scrollTo({ top: 0, behavior: 'instant' });
 }
 
-// ---------- landing localisation & failure handling ----------
+// ---------- landing localisation, mode sync, mobile nav & privacy dialog ----------
+const DISCOVER_CARDS = ['clock', 'year', 'tags', 'creators', 'type', 'letter', 'person'];
+const DISCOVER_STYLES = ['ed-wide ed-dark', 'ed-white', 'ed-lime', 'ed-coral', 'ed-wide ed-indigo', 'ed-white', 'ed-lav'];
+
+function syncModeUI() {
+  const L = LANDING_COPY[prefs.lang] || LANDING_COPY.en;
+  const isFull = prefs.mode === ANALYSIS_MODES.FULL;
+  document.querySelectorAll('input[name="analysisMode"]').forEach((r) => {
+    r.checked = r.value === prefs.mode;
+  });
+  if ($('activeModeVal')) {
+    $('activeModeVal').textContent = isFull ? L.upload.modeFullPill : L.upload.modeContentPill;
+  }
+  if ($('activeModeBanner')) {
+    $('activeModeBanner').classList.toggle('is-full', isFull);
+  }
+  const cCard = $('modeCardContent');
+  const fCard = $('modeCardFull');
+  cCard?.classList.toggle('is-active', !isFull);
+  fCard?.classList.toggle('is-active', isFull);
+  const cBtn = cCard?.querySelector('[data-set-mode="content-only"]');
+  const fBtn = fCard?.querySelector('[data-set-mode="full"]');
+  if (cBtn) {
+    cBtn.textContent = !isFull ? L.modes.contentActive : L.modes.contentBtn;
+    cBtn.className = `sb-btn md ${!isFull ? 'primary' : 'ghost'} mode-choose`;
+    cBtn.setAttribute('aria-pressed', String(!isFull));
+  }
+  if (fBtn) {
+    fBtn.textContent = isFull ? L.modes.fullActive : L.modes.fullBtn;
+    fBtn.className = `sb-btn md ${isFull ? 'primary' : 'ghost'} mode-choose`;
+    fBtn.setAttribute('aria-pressed', String(isFull));
+  }
+}
+
+function getProp(obj, path) {
+  return path.split('.').reduce((acc, k) => (acc == null ? undefined : acc[k]), obj);
+}
+
 function applyLandingLang() {
   const UI = tDict(prefs.lang).ui;
   const UP = UI.upload;
   const AN = UI.analysis;
+  const L = LANDING_COPY[prefs.lang] || LANDING_COPY.en;
+  document.documentElement.lang = prefs.lang === 'hi' ? 'hi-Latn' : 'en';
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const val = getProp(L, el.dataset.i18n);
+    if (typeof val === 'string') el.textContent = val;
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    const val = getProp(L, el.dataset.i18nHtml);
+    if (typeof val === 'string') el.innerHTML = val;
+  });
+
+  if ($('inappText')) $('inappText').innerHTML = L.inappHtml;
+  if ($('inappCopy')) $('inappCopy').textContent = L.copyLink;
+  if ($('dropVeilText')) $('dropVeilText').textContent = L.dropVeil;
+  if ($('navToggle')) $('navToggle').setAttribute('aria-label', L.nav.menuLabel);
+
   if ($('dropTitle')) $('dropTitle').textContent = UP.dropTitle;
   if ($('dropHint')) $('dropHint').textContent = UP.dropHint;
   if ($('pick')) $('pick').textContent = UP.pickZip;
@@ -63,16 +118,131 @@ function applyLandingLang() {
   if ($('mFullTitle')) $('mFullTitle').textContent = AN.fullTitle;
   if ($('mFullBadge')) $('mFullBadge').textContent = AN.fullBadge;
   if ($('mFullDesc')) $('mFullDesc').textContent = AN.fullDesc;
-  if ($('privH')) $('privH').innerHTML = prefs.lang === 'hi' ? 'Tumhari yaadein <em>sirf tumhari hain.</em>' : 'Your memories <em>belong to you.</em>';
+
+  if ($('ribbonTrack')) {
+    const items = [...L.ribbon, ...L.ribbon].map((x) => `<span>${esc(x)}</span>`).join('');
+    $('ribbonTrack').innerHTML = items;
+  }
+
+  if ($('discoverGrid')) {
+    $('discoverGrid').innerHTML = L.discover.tiles.map((t, idx) => `
+      <button class="ed-card ${DISCOVER_STYLES[idx] || 'ed-white'}" type="button" data-card="${DISCOVER_CARDS[idx] || 'clock'}">
+        <div class="ed-top"><span>${esc(t.tag)}</span></div>
+        <div class="ed-body">
+          <strong class="ed-stat${idx === 0 ? ' lime' : idx === 4 ? ' lav' : ''}">${esc(t.stat)}</strong>
+          <h3>${esc(t.title)}</h3>
+          <p>${esc(t.desc)}</p>
+        </div>
+        <span class="ed-go">${esc(t.go)}</span>
+      </button>`).join('');
+    $('discoverGrid').querySelectorAll('[data-card]').forEach((b) => {
+      b.onclick = () => { track('demo_started', { from: 'tile' }); startDemo(b.dataset.card); };
+    });
+  }
+
+  if ($('privGrid')) {
+    $('privGrid').innerHTML = L.privacyBand.items.map((it) => `
+      <li>
+        <span class="priv-idx">${esc(it.idx)}</span>
+        <h3>${esc(it.title)}</h3>
+        <p>${esc(it.desc)}</p>
+      </li>`).join('');
+  }
+
+  if ($('modeContentList')) $('modeContentList').innerHTML = L.modes.contentList.map((li) => `<li>${esc(li)}</li>`).join('');
+  if ($('modeFullList')) $('modeFullList').innerHTML = L.modes.fullList.map((li) => `<li>${esc(li)}</li>`).join('');
+
+  if ($('sixSteps')) {
+    $('sixSteps').innerHTML = L.how.steps.map((s) => `
+      <li class="six-step">
+        <span class="six-num">${esc(s.n)}</span>
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.desc)}</p>
+      </li>`).join('');
+  }
+
+  if ($('guideGrid')) {
+    $('guideGrid').innerHTML = L.guide.blocks.map((b) => `
+      <article class="guide-card">
+        <h3>${esc(b.title)}</h3>
+        <p>${esc(b.body)}</p>
+      </article>`).join('');
+  }
+
+  if ($('editionsGrid')) {
+    $('editionsGrid').innerHTML = L.editions.items.map((ed) => `
+      <article class="ed-preview ed-prev-${esc(ed.id)}">
+        <div class="ed-prev-top"><span>${esc(ed.tag)}</span></div>
+        <div class="ed-prev-sample">
+          <strong class="ed-prev-stat">${esc(ed.stat)}</strong>
+          <span class="ed-prev-unit">${esc(ed.unit)}</span>
+        </div>
+        <h3>${esc(ed.name)}</h3>
+        <p>${esc(ed.desc)}</p>
+        <button type="button" class="sb-btn sm ${ed.id === 'after-hours' ? 'ghost inv-btn' : 'primary'}" data-choose-edition="${esc(ed.id)}">${esc(ed.btn)}</button>
+      </article>`).join('');
+    $('editionsGrid').querySelectorAll('[data-choose-edition]').forEach((b) => {
+      b.onclick = () => {
+        prefs.theme = resolveTheme(b.dataset.chooseEdition).id;
+        startDemo();
+      };
+    });
+  }
+
+  if ($('shareCardsGrid')) {
+    $('shareCardsGrid').innerHTML = L.shareShowcase.cards.map((c) => `
+      <article class="share-card-tile">
+        <span class="share-tag">${esc(c.tag)}</span>
+        <h3>${esc(c.title)}</h3>
+        <p>${esc(c.desc)}</p>
+      </article>`).join('');
+  }
+
+  if ($('faqList')) {
+    $('faqList').innerHTML = L.faq.items.map((f) => `
+      <details class="faq-item">
+        <summary><span>${esc(f.q)}</span><i aria-hidden="true">+</i></summary>
+        <p>${esc(f.a)}</p>
+      </details>`).join('');
+  }
+
+  if ($('privDlgTitle')) $('privDlgTitle').textContent = L.privacyDlg.title;
+  if ($('privDlgSub')) $('privDlgSub').textContent = L.privacyDlg.subtitle;
+  if ($('privacyBody')) {
+    $('privacyBody').innerHTML = L.privacyDlg.sections.map((s) => `
+      <section class="priv-sec">
+        <h3>${esc(s.h)}</h3>
+        <p>${esc(s.p)}</p>
+      </section>`).join('');
+  }
+
+  if ($('playerHint')) $('playerHint').textContent = UI.playerHint;
+  document.querySelector('.nav-prev')?.setAttribute('aria-label', UI.prevCard);
+  document.querySelector('.nav-next')?.setAttribute('aria-label', UI.nextCard);
+  if ($('studioBtn')) $('studioBtn').setAttribute('aria-label', UI.studioBtn);
+  if ($('savecard')) $('savecard').setAttribute('aria-label', UI.saveImage);
+  if ($('close')) $('close').setAttribute('aria-label', UI.close);
+  if ($('close') && $('close').querySelector('.tool-label')) $('close').querySelector('.tool-label').textContent = UI.exitDemo;
+
   if ($('langNav')) {
     $('langNav').textContent = prefs.lang === 'hi' ? 'HI / EN' : 'EN / HI';
     $('langNav').setAttribute('aria-pressed', String(prefs.lang === 'hi'));
   }
+  syncModeUI();
 }
+
 document.querySelectorAll('input[name="analysisMode"]').forEach((r) => {
-  r.checked = r.value === prefs.mode;
   r.addEventListener('change', () => {
-    if (r.checked) prefs.mode = resolveAnalysisMode(r.value);
+    if (r.checked) {
+      prefs.mode = resolveAnalysisMode(r.value);
+      syncModeUI();
+    }
+  });
+});
+document.querySelectorAll('[data-set-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    prefs.mode = resolveAnalysisMode(btn.dataset.setMode);
+    syncModeUI();
   });
 });
 $('langNav')?.addEventListener('click', () => {
@@ -80,6 +250,21 @@ $('langNav')?.addEventListener('click', () => {
   applyLandingLang();
 });
 applyLandingLang();
+
+const navToggle = $('navToggle');
+const mobileMenu = $('mobileMenu');
+const closeMobileMenu = () => {
+  if (!mobileMenu || !navToggle) return;
+  mobileMenu.hidden = true;
+  navToggle.setAttribute('aria-expanded', 'false');
+};
+navToggle?.addEventListener('click', () => {
+  const openMenu = mobileMenu.hidden;
+  mobileMenu.hidden = !openMenu;
+  navToggle.setAttribute('aria-expanded', String(openMenu));
+});
+mobileMenu?.querySelectorAll('a, button').forEach((el) => el.addEventListener('click', closeMobileMenu));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileMenu(); });
 
 function fail(code) {
   const errs = tDict(prefs.lang).ui.errors;
@@ -114,6 +299,13 @@ const licDlg = $('licensesDlg');
 $('openLicenses')?.addEventListener('click', () => licDlg?.showModal());
 $('closeLicenses')?.addEventListener('click', () => licDlg?.close());
 licDlg?.addEventListener('click', (e) => { if (e.target === licDlg) licDlg.close(); });
+
+const privDlg = $('privacyDlg');
+const openPrivDlg = () => privDlg?.showModal();
+$('openPrivacy')?.addEventListener('click', openPrivDlg);
+$('footerPrivacyBtn')?.addEventListener('click', openPrivDlg);
+$('closePrivacy')?.addEventListener('click', () => privDlg?.close());
+privDlg?.addEventListener('click', (e) => { if (e.target === privDlg) privDlg.close(); });
 
 let depth = 0;
 addEventListener('dragenter', (e) => { if (screens.landing.hidden) return; e.preventDefault(); depth++; document.body.classList.add('dragging'); });

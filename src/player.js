@@ -799,7 +799,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
           if (!ok) { opt.checked = false; includePersonal = false; return; }
         }
         includePersonal = opt.checked;
-        if (saveStatus) saveStatus.textContent = isExportSafe() ? 'Safe to Share active for exports' : 'Personal info enabled for exports';
+        if (saveStatus) saveStatus.textContent = isExportSafe() ? UI.safeOn : UI.safeOff;
       });
     }
     // the highlight reel as an MP4, made on this device (reel.js loads only when asked for)
@@ -853,13 +853,13 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
       document.getAnimations().forEach((a) => { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch { /* ignore */ } });
       saveBtn.classList.add('busy');
       const safe = isExportSafe();
-      if (saveStatus) saveStatus.textContent = safe ? 'Preparing Safe PNG…' : 'Preparing PNG…';
+      if (saveStatus) saveStatus.textContent = safe ? UI.preparingSafePng : UI.preparingPng;
       try {
         const name = fileName(slides[i].id, safe);
         const method = safe && !safePreview
           ? await exportSafeSlide(slides[i], false, name)
           : await exportImage(el, name);
-        if (saveStatus) saveStatus.textContent = method === 'saved' ? (safe ? 'Downloaded (Safe to Share)' : 'Downloaded') : (safe ? 'Shared (Safe to Share)' : 'Shared or saved');
+        if (saveStatus) saveStatus.textContent = method === 'saved' ? (safe ? UI.dlSafe : UI.dlDone) : (safe ? UI.sharedSafe : UI.sharedDone);
         track('card_exported', { card_id: slides[i].id, method });
       } catch (err) {
         if (err?.name !== 'AbortError') {
@@ -873,15 +873,15 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
       }
     }, sig);
 
-    // tap zones: left third back, rest forward; press-and-hold pauses
+    // tap zones: left third back, rest forward; press-and-hold pauses (ignore controls/dialogs)
     stage.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, label, input, a')) return;
+      if (e.target.closest('button, label, input, a, .top, .actions, .share-opt, dialog')) return;
       downAt = performance.now(); held = false;
       holdT = setTimeout(() => { held = true; if (!paused) setPaused(true); }, 260);
     }, sig);
     stage.addEventListener('pointerup', (e) => {
       clearTimeout(holdT);
-      if (e.target.closest('button, label, input, a') || !downAt) return;
+      if (e.target.closest('button, label, input, a, .top, .actions, .share-opt, dialog') || !downAt) return;
       downAt = 0;
       if (held) { setPaused(false); return; }
       const r = stage.getBoundingClientRect();
@@ -889,15 +889,15 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
       navigator.vibrate?.(6);
       go(o.x < r.width * 0.3 ? i - 1 : i + 1, o);
     }, sig);
-    stage.addEventListener('pointercancel', () => { clearTimeout(holdT); if (held) setPaused(false); }, sig);
+    stage.addEventListener('pointercancel', () => { clearTimeout(holdT); downAt = 0; if (held) setPaused(false); }, sig);
     pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); setPaused(!paused); }, sig);
     hideBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       safePreview = !safePreview;
       hideBtn.setAttribute('aria-pressed', String(safePreview));
-      hideBtn.setAttribute('aria-label', safePreview ? 'Safe to Share preview on: show personal details' : 'Preview Safe to Share mode');
+      hideBtn.setAttribute('aria-label', safePreview ? UI.safePreviewOn : UI.safePreviewOff);
       go(i, null, { force: true });
-      if (saveStatus) saveStatus.textContent = safePreview ? 'Safe to Share preview on' : 'Showing personal details';
+      if (saveStatus) saveStatus.textContent = safePreview ? UI.safePreviewOn : UI.safePreviewOff;
     }, sig);
     closeBtn?.addEventListener('click', (e) => { e.stopPropagation(); onExit?.(); }, sig);
     studioBtn?.addEventListener('click', (e) => {
@@ -909,6 +909,7 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     document.querySelector('.nav-prev').addEventListener('click', () => go(i - 1), sig);
     document.querySelector('.nav-next').addEventListener('click', () => go(i + 1), sig);
     addEventListener('keydown', (e) => {
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'ArrowRight') go(i + 1);
       else if (e.key === 'ArrowLeft') go(i - 1);
       else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }

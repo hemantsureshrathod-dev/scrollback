@@ -3,74 +3,88 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F7F4EB" />
+    <meta name="theme-color" content="#F5F1E8" />
     <title>ScrollBack — Your year. Beyond the feed.</title>
-    <meta name="description" content="A privacy-first, personalized year-in-review experience built from your Instagram data. Runs locally in your browser with zero tracking." />
+    <meta name="description" content="A privacy-first, personalised year-in-review built from your Instagram JSON export. Processed on your device with optional conversation analysis." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta property="og:title" content="ScrollBack — Your year. Beyond the feed." />
-    <meta property="og:description" content="Every message, every reel, every late-night scroll. Rediscover the year you lived beyond the feed — processed locally on your device." />
+    <meta property="og:description" content="Your year. Your data. Your choice. Discover your Instagram year locally on your device — conversations optional." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="ScrollBack" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="/og-preview.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ScrollBack — Your year. Beyond the feed." />
-    <meta name="twitter:description" content="A privacy-first, personalized year-in-review experience built from your Instagram data." />
+    <meta name="twitter:description" content="Your year. Your data. Your choice. Local Instagram year-in-review with Safe to Share mode." />
+    <meta name="twitter:image" content="/og-preview.svg" />
     <meta name="keywords" content="ScrollBack, Instagram year in review, Instagram Wrapped, private Instagram recap, Instagram JSON export" />
     <meta name="author" content="Hemant Rathod (@mindofhemant)" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"ScrollBack","alternateName":"ScrollBack: Your year. Beyond the feed.","description":"A privacy-first, personalized year-in-review experience built from your Instagram data. Runs entirely in your browser with zero tracking and Safe to Share mode.","applicationCategory":"EntertainmentApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"inLanguage":"en","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Hemant Rathod","alternateName":"@mindofhemant"}}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"ScrollBack","alternateName":"ScrollBack: Your year. Beyond the feed.","description":"A privacy-first, personalised year-in-review experience built from your Instagram JSON export. Processed locally on your device with optional conversation analysis and Safe to Share mode.","applicationCategory":"EntertainmentApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"inLanguage":["en","hi-Latn"],"license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Hemant Rathod","alternateName":"@mindofhemant"}}]}</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <!-- landing -->
     <main class="landing" id="landing">
       <div class="inapp" id="inapp" hidden>
-        <p><b>You opened this inside <span id="inappName">an app</span>.</b> The demo works here. To process your own export, open this page in Safari or Chrome (tap <b>•••</b> → <b>Open in browser</b>).</p>
-        <button class="sb-chip" type="button" data-copy>Copy link</button>
+        <p id="inappText"><b>You opened this inside <span id="inappName">an app</span>.</b> The demo works here. To process your own export, open this page in Safari or Chrome (tap <b>•••</b> → <b>Open in browser</b>).</p>
+        <button class="sb-chip" type="button" data-copy id="inappCopy">Copy link</button>
       </div>
 
       <header class="sb-nav-wrap" id="ltop">
         <div class="sb-nav-in">
           <a class="wordmark" href="#landing">
-            <svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="#101010"/><path d="M96 66L58 100l38 34V66zm42 0l-38 34 38 34V66z" fill="#B9A3FF"/><circle cx="148" cy="52" r="10" fill="#D9FA72"/></svg>
+            <svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="#111111"/><path d="M96 66L58 100l38 34V66zm42 0l-38 34 38 34V66z" fill="#B7A1FF"/><circle cx="148" cy="52" r="10" fill="#D7F568"/></svg>
             <span>ScrollBack</span>
             <span class="wm-yr">’26</span>
           </a>
-          <nav class="sb-nav" aria-label="Primary">
-            <a href="#start">How It Works</a>
-            <a href="#private">Privacy</a>
-            <button type="button" class="nav-link-btn" data-demo>Explore Demo</button>
+          <nav class="sb-nav" id="mainNav" aria-label="Primary">
+            <a href="#start" data-i18n="nav.how">How It Works</a>
+            <a href="#private" data-i18n="nav.privacy">Privacy</a>
+            <a href="#export-guide" data-i18n="nav.guide">Export Guide</a>
+            <a href="#faq" data-i18n="nav.faq">FAQ</a>
+            <button type="button" class="nav-link-btn" data-demo data-i18n="nav.demo">Explore Demo</button>
           </nav>
           <div class="sb-nav-act">
             <button type="button" class="sb-btn sm ghost lang-pill" id="langNav" aria-label="Switch language between English and Hinglish">EN / HI</button>
-            <a class="sb-btn sm primary" href="#drop-zone">Create My ScrollBack</a>
+            <a class="sb-btn sm primary nav-cta" href="#drop-zone" data-i18n="nav.cta">Create my ScrollBack</a>
+            <button type="button" class="nav-burger" id="navToggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Toggle navigation menu">
+              <span></span><span></span>
+            </button>
           </div>
+        </div>
+        <div class="mobile-menu" id="mobileMenu" hidden>
+          <a href="#start" data-i18n="nav.how">How It Works</a>
+          <a href="#private" data-i18n="nav.privacy">Privacy</a>
+          <a href="#export-guide" data-i18n="nav.guide">Export Guide</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+          <button type="button" class="nav-link-btn" data-demo data-i18n="nav.demo">Explore Demo</button>
+          <a class="sb-btn md primary" href="#drop-zone" data-i18n="nav.cta">Create my ScrollBack</a>
         </div>
       </header>
 
-      <!-- hero -->
+      <!-- SECTION A: HERO -->
       <section class="hero" aria-labelledby="heroH">
         <div class="hero-grid">
           <div class="hero-copy">
             <div class="edition-bar">
-              <span class="edition-pill"><i class="dot" aria-hidden="true"></i>2026 Edition</span>
-              <span class="edition-meta">Browser-local · Zero tracking</span>
+              <span class="edition-pill"><i class="dot" aria-hidden="true"></i><span data-i18n="hero.edition">2026 Edition</span></span>
+              <span class="edition-meta" data-i18n="hero.philosophy">Your year. Your data. Your choice.</span>
             </div>
             <h1 class="hero-h1" id="heroH">
-              <span class="ln">You scrolled.</span>
-              <span class="ln">You laughed.</span>
-              <span class="ln">You lived.</span>
-              <span class="ln serif-em">Now, rewind.</span>
+              <span class="ln" data-i18n="hero.h1a">Your year.</span>
+              <span class="ln serif-em" data-i18n="hero.h1b">Beyond the feed.</span>
             </h1>
-            <p class="hero-lede">Every message, every reel, every late-night scroll. Rediscover the year you lived beyond the feed.</p>
+            <p class="hero-lede" data-i18n="hero.lede">The reels you discovered. The things you loved. The moments you saved. Rediscover your Instagram year through your own personalised ScrollBack.</p>
             <div class="hero-cta">
-              <a class="sb-btn lg primary" href="#drop-zone">Create My ScrollBack <span aria-hidden="true">→</span></a>
-              <button class="sb-btn lg ghost" id="demo" type="button">Explore Demo</button>
+              <a class="sb-btn lg primary" href="#drop-zone"><span data-i18n="hero.ctaPrimary">Create my ScrollBack</span> <span aria-hidden="true">→</span></a>
+              <button class="sb-btn lg ghost" id="demo" type="button" data-i18n="hero.ctaSecondary">Explore the demo</button>
             </div>
-            <p class="hero-sub-action">Already have your Instagram ZIP? <button class="sb-link" id="pickHero" type="button">Select your ZIP file</button> or drag it anywhere onto this page.</p>
+            <p class="hero-trust" data-i18n="hero.reassurance">Processed on your device. Conversations optional.</p>
+            <p class="hero-sub-action"><span data-i18n="hero.subActionPre">Already have your Instagram ZIP?</span> <button class="sb-link" id="pickHero" type="button" data-i18n="hero.subActionBtn">Select your ZIP file</button> <span data-i18n="hero.subActionPost">or drag it anywhere onto this page.</span></p>
           </div>
 
           <aside class="hero-stage" aria-label="Demo story previews">
-            <div class="demo-flag"><span>Demo data · Fictional preview</span><span>Interactive</span></div>
+            <div class="demo-flag"><span data-i18n="hero.demoFlagLeft">Demo data · Fictional preview</span><span data-i18n="hero.demoFlagRight">Interactive</span></div>
             <div class="hero-collage" id="fan">
               <div class="collage-phone">
                 <div class="ph-bezel">
@@ -79,19 +93,19 @@
                 </div>
               </div>
               <button class="collage-plate plate-lav" type="button" data-card="person">
-                <span class="plate-tag">Demo · Inbox</span>
+                <span class="plate-tag" data-i18n="hero.plate1Tag">Demo · Inbox</span>
                 <strong class="plate-num">25%</strong>
-                <span class="plate-cap">of Lena’s year lived in one chat with Maya</span>
+                <span class="plate-cap" data-i18n="hero.plate1Cap">of Lena’s year lived in one chat with Maya</span>
               </button>
               <button class="collage-plate plate-lime" type="button" data-card="clock">
-                <span class="plate-tag">Demo · Rhythm</span>
+                <span class="plate-tag" data-i18n="hero.plate2Tag">Demo · Rhythm</span>
                 <strong class="plate-num">10 PM</strong>
-                <span class="plate-cap">peak scroll hour · 27% after dark</span>
+                <span class="plate-cap" data-i18n="hero.plate2Cap">peak scroll hour · 27% after dark</span>
               </button>
               <button class="collage-plate plate-coral" type="button" data-card="reels">
-                <span class="plate-tag">Demo · Reels</span>
+                <span class="plate-tag" data-i18n="hero.plate3Tag">Demo · Reels</span>
                 <strong class="plate-num">3,020</strong>
-                <span class="plate-cap">reels traded across DMs</span>
+                <span class="plate-cap" data-i18n="hero.plate3Cap">reels traded across DMs</span>
               </button>
             </div>
           </aside>
@@ -100,205 +114,197 @@
 
       <!-- editorial ticker -->
       <div class="sb-ribbon" aria-hidden="true">
-        <div class="sb-ribbon-in">
-          <span>Your year. Beyond the feed.</span><span>2026 Edition</span><span>Processed locally in your browser</span><span>Safe to Share by default</span><span>Zero analytics or servers</span>
-          <span>Your year. Beyond the feed.</span><span>2026 Edition</span><span>Processed locally in your browser</span><span>Safe to Share by default</span><span>Zero analytics or servers</span>
-        </div>
+        <div class="sb-ribbon-in" id="ribbonTrack"></div>
       </div>
 
-      <!-- experience preview -->
+      <!-- SECTION B: DISCOVER YOUR INSTAGRAM YEAR -->
       <section class="showcase" id="inside" aria-labelledby="insideH">
         <div class="sec-wrap">
           <div class="sec-head-grid">
             <div>
-              <p class="sec-kicker">Experience Preview · Fictional Demo Data</p>
-              <h2 class="sec-h2" id="insideH">A whole year. <em>A thousand little moments.</em></h2>
+              <p class="sec-kicker" data-i18n="discover.kicker">Discover Your Instagram Year · Fictional Demo Data</p>
+              <h2 class="sec-h2" id="insideH" data-i18n-html="discover.h2">A whole year. <em>A thousand little moments.</em></h2>
             </div>
-            <p class="sec-lede">Up to 23 conditional chapters shaped around what your export actually holds—from late-night habits to the person who owned your inbox. Tap any preview to watch it in the demo.</p>
+            <p class="sec-lede" data-i18n="discover.lede">Conditional chapters shaped around what your export actually contains—not every account has every stat. Tap any preview below to open it in the demo.</p>
           </div>
+          <div class="editorial-grid" id="discoverGrid"></div>
+        </div>
+      </section>
 
-          <div class="editorial-grid">
-            <button class="ed-card ed-wide ed-dark" type="button" data-card="clock">
-              <div class="ed-top"><span>01 / Peak Rhythm</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat lime">10 PM</strong>
-                <h3>Your most active Instagram hour</h3>
-                <p>Mapped across a 24-hour dial—showing when you logged on most, your quietest hour, and how much of your year happened between 10 PM and 4 AM.</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
-
-            <button class="ed-card ed-lav" type="button" data-card="person">
-              <div class="ed-top"><span>02 / Top Chat</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat">25%</strong>
-                <h3>Your most active conversation</h3>
-                <p>3,120 messages with Maya, sent-vs-received balance, and your top five threads.</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
-
-            <button class="ed-card ed-coral" type="button" data-card="reels">
-              <div class="ed-top"><span>03 / Forwarded</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat">3,020</strong>
-                <h3>Reels exchanged</h3>
-                <p>2,360 reels received versus 660 sent—plus the thread acting as your reel factory.</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
-
-            <button class="ed-card ed-lime" type="button" data-card="language">
-              <div class="ed-top"><span>04 / Vocabulary</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat">😂 ×2,031</strong>
-                <h3>Your favourite emoji</h3>
-                <p>Your most-sent emoji, reaction habits, and the single word you typed most (“literally”).</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
-
-            <button class="ed-card ed-white" type="button" data-card="year">
-              <div class="ed-top"><span>05 / Timeline</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat">July</strong>
-                <h3>Your busiest month</h3>
-                <p>Likes, DMs, stories, and saves charted month by month alongside your single loudest day.</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
-
-            <button class="ed-card ed-wide ed-indigo" type="button" data-card="type">
-              <div class="ed-top"><span>06 / Archetype</span><span class="ed-demo">Demo</span></div>
-              <div class="ed-body">
-                <strong class="ed-stat lav">Double Texter</strong>
-                <h3>Your Instagram personality</h3>
-                <p>Rule-based scoring across 22 behavioural signals in your archive—zero AI, zero guesswork—paired with a shareable year-end poster.</p>
-              </div>
-              <span class="ed-go">Preview card →</span>
-            </button>
+      <!-- SECTION C: PRIVACY FIRST -->
+      <section class="privacy-band" id="private" aria-labelledby="privH">
+        <div class="sec-wrap">
+          <div class="priv-head">
+            <p class="sec-kicker inv" data-i18n="privacyBand.kicker">Privacy First</p>
+            <h2 class="sec-h2 inv" id="privH" data-i18n-html="privacyBand.h2">Your year is personal. <em>Let’s keep it that way.</em></h2>
+            <p class="priv-lede" data-i18n="privacyBand.lede">Select your Instagram export, open your archive, and process it on this device—with clear boundaries on what gets read.</p>
+          </div>
+          <ul class="priv-grid priv-grid-6" id="privGrid"></ul>
+          <div class="priv-cta-row">
+            <button type="button" class="sb-btn md ghost inv-btn" id="openPrivacy" data-i18n="privacyBand.readFull">Read full Privacy Information →</button>
           </div>
         </div>
       </section>
 
-      <!-- how it works & data selection -->
-      <section class="workflow" id="start" aria-labelledby="how">
+      <!-- SECTION D: CHOOSE YOUR EXPERIENCE -->
+      <section class="modes-band" id="modes" aria-labelledby="modesH">
         <div class="sec-wrap">
           <div class="sec-head-grid">
             <div>
-              <p class="sec-kicker">How It Works</p>
-              <h2 class="sec-h2" id="how">Three quiet steps from <em>export to story.</em></h2>
+              <p class="sec-kicker" data-i18n="modes.kicker">Choose Your Experience</p>
+              <h2 class="sec-h2" id="modesH" data-i18n-html="modes.h2">Two ways to <em>open your archive.</em></h2>
             </div>
-            <p class="sec-lede">Instagram generates your archive directly for you. Request it once, download the ZIP when ready, and process it privately right here.</p>
+            <p class="sec-lede" data-i18n="modes.lede">Pick what ScrollBack is allowed to read before selecting your file. Available story cards depend on what your export actually contains.</p>
+          </div>
+          <div class="modes-split">
+            <article class="mode-card" id="modeCardContent" data-mode-card="content-only">
+              <div class="mode-card-top">
+                <span class="mode-pill default" data-i18n="modes.contentBadge">Default · Recommended</span>
+              </div>
+              <h3 data-i18n="modes.contentTitle">Content Only</h3>
+              <p class="mode-card-copy" data-i18n="modes.contentCopy">Your Instagram year, without opening your private conversations.</p>
+              <ul class="mode-card-list" id="modeContentList"></ul>
+              <button type="button" class="sb-btn md primary mode-choose" data-set-mode="content-only" data-i18n="modes.contentBtn">Use Content Only</button>
+            </article>
+            <article class="mode-card" id="modeCardFull" data-mode-card="full">
+              <div class="mode-card-top">
+                <span class="mode-pill opt" data-i18n="modes.fullBadge">Optional · Explicit choice</span>
+              </div>
+              <h3 data-i18n="modes.fullTitle">Full Experience</h3>
+              <p class="mode-card-copy" data-i18n="modes.fullCopy">Explore more of your Instagram year, including optional conversations and messaging insights.</p>
+              <ul class="mode-card-list" id="modeFullList"></ul>
+              <button type="button" class="sb-btn md ghost mode-choose" data-set-mode="full" data-i18n="modes.fullBtn">Choose Full Experience</button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION E + REDESIGNED FILE SELECTION -->
+      <section class="workflow" id="start" aria-labelledby="howH">
+        <div class="sec-wrap">
+          <div class="sec-head-grid">
+            <div>
+              <p class="sec-kicker" data-i18n="how.kicker">How ScrollBack Works</p>
+              <h2 class="sec-h2" id="howH" data-i18n-html="how.h2">Six clear steps from <em>export to story.</em></h2>
+            </div>
+            <p class="sec-lede" data-i18n="how.lede">Instagram prepares your export archive directly for you. Preparation times vary depending on your account size—Instagram notifies you by email when it is ready.</p>
           </div>
 
-          <div class="steps-grid">
-            <article class="wf-step">
-              <header class="wf-head">
-                <span class="wf-num">01</span>
-                <h3>Download your Instagram data.</h3>
-              </header>
-              <ol class="taps">
-                <li>Open Instagram → Profile → <b>☰</b> → <b>Settings and activity</b></li>
-                <li>Tap <b>Meta Account</b> <span class="aka">(or Accounts Centre)</span></li>
-                <li>Go to <b>Your information and permissions</b> → <b>Export your information</b></li>
-                <li>Tap <b>Create export</b> → choose your profile → <b>Export to device</b></li>
-              </ol>
-              <div class="must">
-                <p class="must-h">Important export settings:</p>
-                <ul>
-                  <li><b>Format → JSON</b> (Instagram defaults to HTML, which cannot be read).</li>
-                  <li><b>Date range → Last year</b> (or <b>All time</b> to switch years).</li>
-                  <li><b>Media quality → Low</b> to keep your download small and fast.</li>
-                </ul>
-              </div>
-              <div class="wf-links">
-                <a class="sb-link" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer">Open Instagram export page ↗</a>
-                <button class="sb-btn sm ghost" type="button" id="remind">Remind me tomorrow (.ics)</button>
-              </div>
-            </article>
+          <ol class="six-steps" id="sixSteps"></ol>
 
-            <article class="wf-step wf-upload" id="drop-zone">
-              <header class="wf-head">
-                <span class="wf-num">02</span>
-                <h3>Select your ZIP file.</h3>
-              </header>
-              <p class="wf-copy">Once Instagram emails your download link (valid for 4 days), choose what ScrollBack is allowed to read, then select your ZIP or unzipped folder.</p>
+          <!-- REDESIGNED FILE SELECTION EXPERIENCE -->
+          <div class="upload-deck" id="drop-zone">
+            <div class="upload-copy">
+              <p class="sec-kicker" data-i18n="upload.kicker">Open Your Archive</p>
+              <h3 class="upload-h" data-i18n="upload.h2">Select your Instagram export.</h3>
+              <p class="upload-p" data-i18n="upload.copy">No Instagram password needed. Select your JSON export ZIP, multi-part ZIP files, or unzipped folder to process on this device.</p>
+
+              <div class="active-mode-banner" id="activeModeBanner">
+                <span class="amb-lbl" data-i18n="upload.modePrefix">Active mode:</span>
+                <strong class="amb-val" id="activeModeVal">Content Only · Private messages skipped</strong>
+              </div>
+
               <div class="mode-picker" id="modePicker" role="radiogroup" aria-label="Analysis permission mode">
                 <label class="mode-opt">
                   <input type="radio" name="analysisMode" value="content-only" checked />
                   <div>
                     <div class="mode-top"><strong id="mContTitle">Content Only</strong><span id="mContBadge">Recommended · Default</span></div>
-                    <p id="mContDesc">Discover your Instagram year without opening your private conversations. Reads likes, saves, searches, followers, stories, posts &amp; saved audio.</p>
+                    <p id="mContDesc">Discover your Instagram year without opening your private conversations.</p>
                   </div>
                 </label>
                 <label class="mode-opt">
                   <input type="radio" name="analysisMode" value="full" />
                   <div>
                     <div class="mode-top"><strong id="mFullTitle">Full Experience</strong><span id="mFullBadge">Optional · Explicit choice</span></div>
-                    <p id="mFullDesc">Explore your complete Instagram year, including your conversations and messaging habits. Opt in only if you want DMs read locally.</p>
+                    <p id="mFullDesc">Explore your complete Instagram year, including your conversations and messaging habits.</p>
                   </div>
                 </label>
               </div>
+              <p class="upload-tip" data-i18n="upload.largeNote">Tip for 500 MB+ archives: choose Media quality → Low when exporting, or open on a desktop browser if mobile memory runs tight.</p>
+            </div>
+
+            <div class="upload-box">
               <div class="drop" id="drop" tabindex="0" role="region" aria-label="Instagram export file selector">
                 <div class="drop-in">
-                  <div class="drop-badge" aria-hidden="true">LOCAL PROCESSING ONLY</div>
+                  <div class="drop-badge" aria-hidden="true" data-i18n="upload.dropBadge">PROCESS ON THIS DEVICE</div>
                   <div class="drop-text">
                     <b id="dropTitle">Select your Instagram data</b>
                     <span id="dropHint">Drop your JSON export .zip (or split .zip parts) here to process on your device.</span>
                   </div>
                   <div class="drop-actions">
-                    <button class="sb-btn md primary" id="pick" type="button">Select ZIP file</button>
-                    <button class="sb-link" id="pickDir" type="button">or choose unzipped folder</button>
+                    <button class="sb-btn lg primary" id="pick" type="button">Select ZIP file</button>
+                    <button class="sb-btn sm ghost" id="pickDir" type="button">or choose unzipped folder</button>
+                    <button class="sb-link" type="button" data-demo data-i18n="upload.tryDemoBtn">Or explore demo first</button>
                   </div>
                 </div>
                 <p class="drop-err" id="err" role="alert" hidden></p>
               </div>
-              <p class="wf-note" id="privBrief">No Instagram password needed · Private messages stay skipped unless you choose Full Experience · Safe to Share hides names &amp; photos on exports by default · Restart or close this tab to clear session data.</p>
-            </article>
-
-            <article class="wf-step">
-              <header class="wf-head">
-                <span class="wf-num">03</span>
-                <h3>Relive your year.</h3>
-              </header>
-              <p class="wf-copy">ScrollBack summarizes your selected year in seconds. Switch between years if your archive spans multiple years, tap through up to 23 story chapters, and save 1080×1920 images or a highlight MP4.</p>
-              <ul class="wf-checks">
-                <li>Works with single or multi-part ZIP exports</li>
-                <li>Safe to Share Mode redacts identifiers by default</li>
-                <li>No account, password, or server required</li>
-              </ul>
-            </article>
+              <p class="wf-note" id="privBrief" data-i18n="upload.brief">No Instagram password needed · Private messages stay skipped unless you choose Full Experience · Safe to Share hides identifiers by default.</p>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- privacy -->
-      <section class="privacy-band" id="private" aria-labelledby="privH">
+      <!-- SECTION F: INSTAGRAM EXPORT GUIDE -->
+      <section class="guide-band" id="export-guide" aria-labelledby="guideH">
         <div class="sec-wrap">
-          <div class="priv-head">
-            <p class="sec-kicker inv">Privacy Architecture</p>
-            <h2 class="sec-h2 inv" id="privH">Your memories <em>belong to you.</em></h2>
-            <p class="priv-lede">Designed so your DMs, search history, and personal photos never leave your device.</p>
+          <div class="sec-head-grid">
+            <div>
+              <p class="sec-kicker" data-i18n="guide.kicker">Instagram Export Guide</p>
+              <h2 class="sec-h2" id="guideH" data-i18n-html="guide.h2">Need help getting your <em>JSON archive?</em></h2>
+            </div>
+            <p class="sec-lede" data-i18n="guide.lede">Menu names in Instagram can vary by app version and region. If a screen looks different, check Instagram’s official Accounts Centre export page.</p>
           </div>
+          <details class="guide-exp" id="guideDetails" open>
+            <summary class="guide-sum"><span data-i18n="guide.summaryToggle">Open step-by-step Instagram Export Guide</span><i aria-hidden="true">+</i></summary>
+            <div class="guide-grid" id="guideGrid"></div>
+            <div class="guide-links">
+              <a class="sb-btn md primary" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer" data-i18n="guide.officialLink">Open Instagram Accounts Centre export ↗</a>
+              <a class="sb-link" href="https://help.instagram.com/181231772500920" target="_blank" rel="noopener noreferrer" data-i18n="guide.helpLink">Instagram Help Centre: Downloading your info ↗</a>
+              <button class="sb-btn sm ghost" type="button" id="remind" data-i18n="guide.remindBtn">Remind me tomorrow (.ics)</button>
+            </div>
+          </details>
+        </div>
+      </section>
 
-          <ul class="priv-grid">
-            <li>
-              <span class="priv-idx">01</span>
-              <h3>Processed strictly on your device</h3>
-              <p>Your export is parsed in memory inside this browser tab. There is no ScrollBack backend, database, or remote AI API—and closing the tab clears the session.</p>
-            </li>
-            <li>
-              <span class="priv-idx">02</span>
-              <h3>Zero tracking or hidden requests</h3>
-              <p>ScrollBack includes no third-party analytics scripts, advertising pixels, cookies, or remote font requests. All fonts and libraries are bundled locally.</p>
-            </li>
-            <li>
-              <span class="priv-idx">03</span>
-              <h3>Safe to Share Mode by default</h3>
-              <p>Image and video exports automatically redact usernames, chat names, profile photos, private message quotes, searches, post captions, creator handles, and filenames unless you explicitly opt in.</p>
-            </li>
-          </ul>
+      <!-- SECTION G: THREE VISUAL EDITIONS -->
+      <section class="editions-band" id="editions" aria-labelledby="editionsH">
+        <div class="sec-wrap">
+          <div class="sec-head-grid">
+            <div>
+              <p class="sec-kicker" data-i18n="editions.kicker">Three Visual Editions</p>
+              <h2 class="sec-h2" id="editionsH" data-i18n-html="editions.h2">Switch the mood <em>without re-uploading.</em></h2>
+            </div>
+            <p class="sec-lede" data-i18n="editions.lede">Every edition preserves the same statistics and Safe to Share protections. Pick one below to preview it in the demo or carry it into your own ScrollBack.</p>
+          </div>
+          <div class="editions-grid" id="editionsGrid"></div>
+        </div>
+      </section>
+
+      <!-- SECTION H: MADE TO BE SHARED -->
+      <section class="share-band" id="share-preview" aria-labelledby="shareH">
+        <div class="sec-wrap">
+          <div class="sec-head-grid">
+            <div>
+              <p class="sec-kicker" data-i18n="shareShowcase.kicker">Made to Be Shared</p>
+              <h2 class="sec-h2" id="shareH" data-i18n-html="shareShowcase.h2">Built for 9:16 stories—<em>with your privacy guarded first.</em></h2>
+            </div>
+            <p class="sec-lede" data-i18n="shareShowcase.lede">Customise your summary poster, trim your story sequence, or save an MP4 highlight reel where your browser supports video encoding. Always review saved exports before posting publicly.</p>
+          </div>
+          <div class="share-cards-grid" id="shareCardsGrid"></div>
+        </div>
+      </section>
+
+      <!-- SECTION I: FREQUENTLY ASKED QUESTIONS -->
+      <section class="faq-band" id="faq" aria-labelledby="faqH">
+        <div class="sec-wrap">
+          <div class="sec-head-grid">
+            <div>
+              <p class="sec-kicker" data-i18n="faq.kicker">Frequently Asked Questions</p>
+              <h2 class="sec-h2" id="faqH" data-i18n-html="faq.h2">Plain answers, <em>no fine print.</em></h2>
+            </div>
+          </div>
+          <div class="faq-list" id="faqList"></div>
         </div>
       </section>
 
@@ -310,35 +316,51 @@
         </div>
       </section>
 
-      <!-- final cta -->
+      <!-- SECTION J: FINAL CALL TO ACTION -->
       <section class="final-cta" aria-labelledby="finalH">
         <div class="sec-wrap final-in">
           <div class="final-copy">
-            <p class="sec-kicker">2026 Edition</p>
-            <h2 class="final-h" id="finalH">Ready to <em>rewind?</em></h2>
-            <p class="final-p">Bring your Instagram JSON export and turn a year of quiet moments into a personal digital documentary.</p>
+            <p class="sec-kicker" data-i18n="finalCta.kicker">Your Year. Your Data. Your Choice.</p>
+            <h2 class="final-h" id="finalH" data-i18n-html="finalCta.h2">A whole year of scrolling. <em>A story worth keeping.</em></h2>
+            <p class="final-p" data-i18n="finalCta.lede">Start with Content Only by default, or opt in to Full Experience on your own terms—all processed locally on your device.</p>
           </div>
           <div class="final-act">
-            <a class="sb-btn lg primary" href="#drop-zone">Create My ScrollBack <span aria-hidden="true">→</span></a>
-            <button class="sb-btn lg ghost" type="button" data-demo>Explore Demo</button>
+            <a class="sb-btn lg primary" href="#drop-zone"><span data-i18n="finalCta.primary">Create my ScrollBack</span> <span aria-hidden="true">→</span></a>
+            <button class="sb-btn lg ghost" type="button" data-demo data-i18n="finalCta.secondary">Try the demo</button>
           </div>
         </div>
       </section>
 
-      <!-- minimal creator-led footer -->
+      <!-- SECTION K: FOOTER -->
       <footer class="sb-foot">
         <div class="sec-wrap foot-in">
           <div class="foot-brand">
-            <span class="foot-title">ScrollBack © 2026</span>
-            <span class="foot-by" id="footBy">Designed &amp; developed by Hemant Rathod · @mindofhemant</span>
+            <span class="foot-title" data-i18n="footer.brand">ScrollBack © 2026</span>
+            <span class="foot-by" id="footBy" data-i18n="footer.by">A project by mindofhemant · Designed &amp; developed by Hemant Rathod (@mindofhemant)</span>
+            <span class="foot-indep" data-i18n="footer.indep">Independent open-source project. Not affiliated with or endorsed by Instagram or Meta.</span>
           </div>
           <nav class="foot-links" aria-label="Footer">
-            <a href="#private">Privacy</a>
-            <button type="button" class="foot-link-btn" id="openLicenses">Open Source Licenses</button>
-            <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>
+            <button type="button" class="foot-link-btn" id="footerPrivacyBtn" data-i18n="footer.privacy">Privacy Information</button>
+            <a href="#export-guide" data-i18n="footer.guide">Export Guide</a>
+            <button type="button" class="foot-link-btn" id="openLicenses" data-i18n="footer.licenses">Open Source Licenses</button>
+            <a href="/LICENSE.txt" target="_blank" rel="noopener" data-i18n="footer.mit">MIT License</a>
           </nav>
         </div>
       </footer>
+
+      <!-- Dedicated Privacy Information Dialog -->
+      <dialog class="lic-dlg priv-dlg" id="privacyDlg" aria-labelledby="privDlgTitle">
+        <div class="lic-in">
+          <div class="lic-top">
+            <div>
+              <h2 id="privDlgTitle">Privacy Information</h2>
+              <p class="lic-sub" id="privDlgSub">Plain-language summary of how ScrollBack handles your Instagram export.</p>
+            </div>
+            <button type="button" class="lic-close" id="closePrivacy" aria-label="Close privacy information dialog">✕</button>
+          </div>
+          <div class="priv-dlg-body" id="privacyBody"></div>
+        </div>
+      </dialog>
 
       <!-- Open Source Licenses & Attribution Dialog -->
       <dialog class="lic-dlg" id="licensesDlg" aria-labelledby="licTitle">
@@ -378,7 +400,7 @@ SOFTWARE.</pre>
       <p class="toast" id="toast" role="status" aria-live="polite"></p>
       <input type="file" id="file" accept=".zip,application/zip,application/x-zip-compressed,.json" multiple hidden />
       <input type="file" id="dir" webkitdirectory multiple hidden />
-      <div class="dropveil" id="dropveil" aria-hidden="true"><span>Drop your Instagram export</span></div>
+      <div class="dropveil" id="dropveil" aria-hidden="true"><span id="dropVeilText">Drop your Instagram export</span></div>
     </main>
 
     <!-- cinematic loading screen -->
@@ -472,7 +494,7 @@ SOFTWARE.</pre>
         </div>
         <button class="nav nav-next" aria-label="Next chapter">&rarr;</button>
       </div>
-      <p class="hint">Tap sides or use &larr; &rarr; · Hold or Space to pause · Esc to close</p>
+      <p class="hint" id="playerHint">Tap sides or use &larr; &rarr; · Hold or Space to pause · Esc to close</p>
     </div>
 
     <script type="module" src="/src/main.js"></script>
