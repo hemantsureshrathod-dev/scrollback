@@ -31,13 +31,13 @@ function show(name) {
 
 // ---------- landing ----------
 const ERRORS = {
-  html: "This export is in <b>HTML</b>, which is Instagram’s default. Make a new one: <b>Export your information → Create export</b>, set <b>Format → JSON</b>, then <b>Start export</b>. Everything else can stay the same.",
-  empty: "There’s no Instagram data in that file. Make sure it’s the zip Instagram emailed you.",
+  html: "This export is in <b>HTML</b>, which is Instagram’s default. Create a new export: <b>Export your information → Create export</b>, set <b>Format → JSON</b>, then <b>Start export</b>.",
+  empty: "No Instagram data was found in that file. Make sure it’s the JSON zip Instagram emailed you.",
   unknown: "That doesn’t look like an Instagram export. Look for a zip named like <b>instagram-yourname-2026-…</b>.",
-  thin: "There isn’t enough activity in this export to tell a story. An export with the date range set to <b>All time</b> works best.",
-  zip: "That zip couldn’t be opened. It may still be downloading, or it got cut short: try downloading it again.",
+  thin: "There isn’t enough activity in this export to build a year in review. An export with Date range set to <b>All time</b> works best.",
+  zip: "That zip couldn’t be opened. It may still be downloading or got cut short — try downloading it again.",
   limit: "One of the files inside that archive exceeded ScrollBack’s decompression safety limit. Make sure it’s a genuine Instagram JSON export with Media quality set to Low.",
-  crash: 'Something went wrong while reading it. Try again, or download the export again.',
+  crash: 'Something went wrong while reading that archive. Try again, or download the export again.',
 };
 function fail(code) {
   track('report_failed', { reason: ERRORS[code] ? code : 'crash' });
@@ -50,6 +50,9 @@ function fail(code) {
 
 $('pick').onclick = () => $('file').click();
 $('pickDir').onclick = () => $('dir').click();
+$('drop').addEventListener('keydown', (e) => {
+  if (e.target === $('drop') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('file').click(); }
+});
 $('file').onchange = () => { const f = [...$('file').files]; $('file').value = ''; if (f.length) open({ files: f }); };
 $('dir').onchange = () => {
   const items = [...$('dir').files].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
@@ -59,12 +62,18 @@ $('dir').onchange = () => {
 $('pickHero').onclick = () => $('file').click();
 $('demo').onclick = () => { track('demo_started', { from: 'hero' }); startDemo(); };
 document.querySelectorAll('[data-demo]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'nav' }); startDemo(); }));
-// the slim top bar picks up the two hero buttons once they've scrolled out of view
-new IntersectionObserver(([e]) => $('ltop').classList.toggle('past', !e.isIntersecting && e.boundingClientRect.top < 0))
+// sticky top bar border on scroll
+new IntersectionObserver(([e]) => $('ltop')?.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.top < 0))
   .observe(document.querySelector('.hero-cta'));
-// each card on the landing plays that card from the demo year
+// each preview card on the landing plays that card from the demo year
 document.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'tile' }); startDemo(b.dataset.card); }));
 $('restart').onclick = () => { cleanup(); show('landing'); };
+
+// Open Source Licenses modal
+const licDlg = $('licensesDlg');
+$('openLicenses')?.addEventListener('click', () => licDlg?.showModal());
+$('closeLicenses')?.addEventListener('click', () => licDlg?.close());
+licDlg?.addEventListener('click', (e) => { if (e.target === licDlg) licDlg.close(); });
 
 // drop anywhere on the landing page
 let depth = 0;
@@ -82,11 +91,11 @@ addEventListener('drop', async (e) => {
 
 // ---------- reading ----------
 const STEPS = [
-  ['open', 'Opening the archive'],
-  ['files', 'Reading likes, saves, stories and posts'],
-  ['messages', 'Reading your conversations'],
-  ['count', 'Counting your year'],
-  ['photos', 'Picking out your photos'],
+  ['open', 'Opening your archive', 'Rewinding your year…'],
+  ['files', 'Reading likes, saves, stories & posts', 'Finding your little moments…'],
+  ['messages', 'Reading your conversations', 'Finding your little moments…'],
+  ['count', 'Counting your year', 'Putting your story together…'],
+  ['photos', 'Picking out your photos', 'Putting your story together…'],
 ];
 function progressUI() {
   $('workSteps').innerHTML = STEPS.map(([k, t]) => `<li data-k="${k}"><i></i><span>${t}</span><em></em></li>`).join('');
@@ -97,6 +106,7 @@ function progressUI() {
     $('workSteps').querySelectorAll('li').forEach((li, k) => { li.className = k < at ? 'done' : k === at ? 'now' : ''; });
     if (note != null) $('workSteps').children[at].querySelector('em').textContent = note;
     $('workH').textContent = STEPS[at][1];
+    if ($('workSub')) $('workSub').textContent = STEPS[at][2];
     $('workBar').style.transform = `scaleX(${(at + Math.min(1, frac)) / order.length})`;
   };
 }
@@ -199,10 +209,8 @@ function cleanup() {
 
 // ---------- credits ----------
 (function credits() {
-  const up = BRAND.upstream;
-  $('makerName').textContent = BRAND.creatorLine;
-  $('footBy').innerHTML = `${esc(BRAND.creatorLine)} ${esc(up.acknowledgment)} <a href="${esc(up.repo)}" target="_blank" rel="noopener noreferrer">Original repo</a> · <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>`;
-  $('readyBy').innerHTML = `${esc(BRAND.name)} runs 100% locally in your browser with zero tracking. <a href="/LICENSE.txt" target="_blank" rel="noopener">License &amp; attribution</a>.`;
+  if ($('footBy')) $('footBy').textContent = `${BRAND.creatorLine} · ${BRAND.creatorHandle}`;
+  if ($('readyBy')) $('readyBy').innerHTML = `${esc(BRAND.name)} runs locally in your browser with zero tracking. <a href="/LICENSE.txt" target="_blank" rel="noopener">MIT License</a>.`;
 })();
 
 // ---------- the hero phone plays real cards from the demo year ----------
@@ -220,6 +228,7 @@ function heroPhone() {
   screen.replaceChildren(mini);
   const place = () => {
     const k = screen.clientWidth / 390;
+    if (!k) return;
     mini.style.cssText = `width:390px;height:${screen.clientHeight / k}px;transform:scale(${k})`;
   };
   place();
@@ -237,9 +246,9 @@ heroPhone();
 
 // ---------- the landing's little cards ----------
 (function decorate() {
-  // the fan leans toward the pointer
+  // the hero collage shifts subtly toward the pointer
   const fan = $('fan');
-  if (!reduced && matchMedia('(pointer: fine)').matches) {
+  if (fan && !reduced && matchMedia('(pointer: fine)').matches) {
     addEventListener('pointermove', (e) => {
       if (screens.landing.hidden) return;
       const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
@@ -274,10 +283,14 @@ document.querySelectorAll('[data-share]').forEach((b) => (b.onclick = async () =
   } else copyLink();
 }));
 const shareSite = publicShareUrl();
-$('waLink').href = `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${shareSite}`.trim())}`;
-$('xLink').href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}${shareSite ? `&url=${encodeURIComponent(shareSite)}` : ''}`;
-$('waLink').onclick = () => track('site_shared', { method: 'whatsapp' });
-$('xLink').onclick = () => track('site_shared', { method: 'x' });
+if ($('waLink')) {
+  $('waLink').href = `https://wa.me/?text=${encodeURIComponent(`${SHARE_TEXT} ${shareSite}`.trim())}`;
+  $('waLink').onclick = () => track('site_shared', { method: 'whatsapp' });
+}
+if ($('xLink')) {
+  $('xLink').href = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}${shareSite ? `&url=${encodeURIComponent(shareSite)}` : ''}`;
+  $('xLink').onclick = () => track('site_shared', { method: 'x' });
+}
 
 // a calendar reminder for when the export is ready, made right here as a file
 $('remind').onclick = () => {

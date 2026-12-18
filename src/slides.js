@@ -76,23 +76,24 @@ const ghostBubbles = () => {
 export const slides = [
   // ---------------- Prologue ----------------
   {
-    id: 'cover', ch: BRAND.name, theme: 't-tomato', dur: 6.5,
+    id: 'cover', ch: BRAND.name, theme: 't-night', dur: 6.5,
     needs: () => true,
     html: (D) => {
       const imgs = D.images.length >= 3 ? D.images : null;
       const words = [...D.tags.feed.map((x) => `#${x.tag}`), ...D.emoji.dm.map((x) => x.e), ...D.words.map((x) => x.w)].slice(0, 9);
-      const tiles = imgs || (words.length ? words : ['♥', '↻', '✦', '☺', '✧', '♪']);
+      const tiles = imgs || (words.length ? words : ['✦', '↺', '26', '♥', '◈', '♪']);
       const col = (c) => [...tiles, ...tiles].filter((_, k) => k % 3 === c)
         .map((x) => (imgs ? `<img src="${esc(x)}" alt="">` : `<span class="tile">${esc(x)}</span>`)).join('');
       return `
       <div class="cover-wall${imgs ? '' : ' type'}" aria-hidden="true">${[0, 1, 2].map((c) => `<div class="cover-col">${col(c)}</div>`).join('')}</div>
       <div class="cover-veil"></div>
+      <div class="cov-meta" data-a><span>${D.year} EDITION</span><span>${D.days >= 360 ? 'FULL YEAR' : `${D.days} DAYS`}</span></div>
       <div class="grow"></div>
       <div class="cover-body">
-        <div class="who" data-a>${avatar(D)}@${esc(D.profile.username || 'you')}</div>
+        <div class="who" data-a>${avatar(D)}<span>@${esc(D.profile.username || 'you')}</span></div>
         <h1>${stretch(esc(BRAND.name), 'cover-title')}<span class="reveal"><span class="cover-year">’${count(D.year % 100)}</span></span></h1>
-        <p class="p" data-a>${D.days >= 360 ? `What ${D.year} on Instagram left behind` : `What ${D.days} days of Instagram left behind`} — ${esc(BRAND.tagline)}</p>
-        <span class="cta" data-a>Tap to begin <i>&rarr;</i></span>
+        <p class="p" data-a>${D.days >= 360 ? `What ${D.year} left behind` : `What ${D.days} days left behind`} — <em class="serif-ac">${esc(BRAND.tagline)}</em></p>
+        <span class="cta" data-a>Tap to rewind <i>&rarr;</i></span>
       </div>`;
     },
   },
@@ -100,6 +101,7 @@ export const slides = [
     id: 'first', ch: BRAND.name, theme: 't-night', dur: 7,
     needs: (D) => !!D.first?.text && D.totals.dmSent >= 10,
     html: (D) => `
+      <p class="k serif-k" data-a>Opening scene</p>
       <h2 class="h">${D.first.newYear ? `${reveal('Your year began')}${reveal(`at <span class="ac">${esc(D.first.time)}</span>.`)}` : `${reveal(`Your ${D.year} began`)}${reveal(`on <span class="ac">${esc(D.first.label)}</span>.`)}`}</h2>
       <div class="chat grow" data-scene="chat">
         <div class="ghosts" aria-hidden="true"><div>${ghostBubbles()}${ghostBubbles()}</div></div>
@@ -123,9 +125,10 @@ export const slides = [
       const per = dotUnit(D.totals.likes);
       const reels = D.totals.reelsLiked > 0;
       return `
+      <p class="k" data-a>01 · Double-taps</p>
       <h2 class="h">${reveal('You double-tapped')}</h2>
       <div class="num">${count(D.totals.likes)}</div>
-      <p class="p" data-a>times. ${per === 1 ? 'Every dot below is one of them' : `Every dot below is ${per} of them`}: about <b>${D.likesPerDay >= 1 ? `${Math.round(D.likesPerDay)} a day` : `${Math.round(D.likesPerDay * 7)} a week`}</b>${reels ? `, and ${pct(D.reelShare)} were reels` : ''}.</p>
+      <p class="p" data-a>times. ${per === 1 ? 'Every dot is one like' : `Every dot equals ${per} likes`}: about <b>${D.likesPerDay >= 1 ? `${Math.round(D.likesPerDay)} a day` : `${Math.round(D.likesPerDay * 7)} a week`}</b>${reels ? `, and ${pct(D.reelShare)} were reels` : ''}.</p>
       <div class="grow"><canvas class="fill" data-chart="dots"></canvas></div>
       ${reels ? `<div class="legend" data-a><span style="--c:var(--ac)">${fmt(D.totals.reelsLiked)} reels</span><span style="--c:var(--fg)">${fmt(D.totals.postsLiked)} posts</span></div>` : ''}`;
     },
@@ -136,6 +139,7 @@ export const slides = [
     html: (D) => {
       const quiet = D.hourly[D.quietHour].all / Math.max(1, D.allEvents);
       return `
+      <p class="k serif-k" data-a>Daily rhythm</p>
       <h2 class="h">${reveal("Your phone's")}${reveal('favourite hour')}</h2>
       <div class="num mid ac" data-a>${hourLabel(D.peakHour)}</div>
       <div class="grow"><svg class="fill" data-chart="clock" role="img" aria-label="Activity by hour of day, peaking at ${hourLabel(D.peakHour)}"></svg></div>
@@ -146,9 +150,10 @@ export const slides = [
     id: 'year', ch: 'The scroll', theme: 't-yolk', dur: 8,
     needs: (D) => D.monthly.filter((m) => m.all > 0).length >= 3 && !!D.busiestDay,
     html: (D) => `
+      <p class="k" data-a>Monthly pulse</p>
       <h2 class="h">${reveal(`${esc(MONTHS_LONG[MONTHS.indexOf(D.peakMonth.m)])} was`)}${reveal('your loudest month.')}</h2>
       <div class="grow"><svg class="fill" data-chart="ridge" role="img" aria-label="Likes, messages, saves and stories by month"></svg></div>
-      <p class="p" data-a>Busiest single day: <span class="mark">${isoDay(D.busiestDay.date)}</span>. ${fmt(D.busiestDay.n)} ${D.busiestDay.n === 1 ? 'thing' : 'likes, messages, saves and stories'} in 24 hours.</p>`,
+      <div class="ticket" data-a><span>Busiest single day · ${isoDay(D.busiestDay.date)}</span><b>${fmt(D.busiestDay.n)} ${D.busiestDay.n === 1 ? 'action' : 'likes, DMs, saves & stories'}</b></div>`,
   },
   {
     id: 'creators', ch: 'The scroll', theme: 't-paper', dur: 8,
@@ -159,6 +164,7 @@ export const slides = [
       const loyal = D.creators.loyal;
       const all = loyal && loyal.months >= D.monthly.length;
       return `
+      <p class="k" data-a>02 · Most-liked account</p>
       <h2 class="h wide" data-fit>${stretch(`@${esc(first.handle)}`)}</h2>
       <p class="p" data-a>had your double tap <b>${fmt(first.count)} times</b>, more than any other account.</p>
       <div class="grow"></div>
@@ -193,6 +199,7 @@ export const slides = [
     html: (D) => {
       const [q, ...rest] = D.searchesClean.slice(0, 6);
       return `
+      <p class="k" data-a>03 · Search history</p>
       <h2 class="h">${reveal('What you asked')}${reveal('the search bar')}</h2>
       <div class="grow"></div>
       <div class="search" data-scene="search" data-a>
@@ -217,6 +224,7 @@ export const slides = [
         [D.totals.emojiReactions, 'emoji reactions'],
       ].filter(([n]) => n > 0).slice(0, 3);
       return `
+      <p class="k" data-a>04 · Stories watched</p>
       <h2 class="h">${reveal('You watched')}</h2>
       <div class="num">${count(D.totals.storyViews)}</div>
       <p class="p" data-a>${partial ? `stories in just the last ${w} days. Instagram only keeps about a month of this, so your full year was likely nearer <span class="mark">${fmt(est)}</span>.` : `stories this year.`}</p>
@@ -236,6 +244,7 @@ export const slides = [
           : ` You messaged on <span class="mark">${active} of ${n} days</span>.`;
       const ratio = D.replyRatio >= 1 ? `For every message you sent, ${D.replyRatio.toFixed(1)} came back.` : `You sent ${(1 / Math.max(0.01, D.replyRatio)).toFixed(1)} messages for every one that came back.`;
       return `
+      <p class="k" data-a>Inbox volume</p>
       <div class="num">${count(D.totals.dmTotal)}</div>
       <p class="p" data-a>messages across <b>${fmt(D.totals.threads)} chat${D.totals.threads === 1 ? '' : 's'}</b>.${days}</p>
       <div class="grow"><svg class="fill" data-chart="calendar" role="img" aria-label="Messages per day across the year"></svg></div>
@@ -306,6 +315,7 @@ export const slides = [
       const words = D.words.slice(0, 5);
       const react = D.emoji.reactions[0];
       return `
+      <p class="k" data-a>Top emoji &amp; vocabulary</p>
       <div class="lang-top"><div class="emo" data-pop>${esc(e.e)}</div><div><div class="num mid">${count(e.count)}</div><p class="p">times you sent it.</p></div></div>
       <div class="grow"><canvas class="fill" data-chart="rain"></canvas><span class="note"></span></div>
       ${words.length ? `
@@ -319,6 +329,7 @@ export const slides = [
     id: 'reels', ch: 'The inbox', theme: 't-forest', dur: 8,
     needs: (D) => D.reelsTraded >= 20,
     html: (D) => `
+      <p class="k serif-k" data-a>Forwarded in DMs</p>
       <h2 class="h">${reveal('Your love language')}${reveal('is a reel.')}</h2>
       <div class="num mid">${count(D.reelsTraded)}</div>
       <p class="p" data-a>reels traded in your DMs. <b>${fmt(D.totals.reelsReceived)}</b> came in, <b>${fmt(D.totals.reelsSent)}</b> went out.</p>
@@ -379,6 +390,7 @@ export const slides = [
       const max = Math.max(...D.storyMonths);
       const imgs = D.storyMedia.length >= 3 ? [...D.storyMedia, ...D.storyMedia] : null;
       return `
+      <p class="k" data-a>Behind the camera</p>
       <div class="num">${count(D.totals.stories)}</div>
       <p class="p" data-a>stories posted. ${esc(D.storyPeak.month)} was your loudest, with ${D.storyPeak.n}.</p>
       ${imgs ? `<div class="strip-wrap" data-a><div class="strip">${imgs.map((s) => `<img src="${esc(s.src)}" alt="Story from ${esc(s.date)}">`).join('')}</div></div>` : '<div class="grow"></div>'}
@@ -398,6 +410,7 @@ export const slides = [
       const pics = shown.some((p) => p.images.length);
       const words = ['', 'one', 'two', 'three', 'four'];
       return `
+      <p class="k serif-k" data-a>On the grid</p>
       <h2 class="h tall">${reveal(few ? `Just ${n} post${n === 1 ? '' : 's'}.` : `${n} posts.`)}</h2>
       <div class="posts grow n${shown.length}${pics ? '' : ' text-only'}" data-a>${shown.map((p) => `<figure class="post">${pics ? `<div class="pic">${p.images.length ? p.images.slice(0, 2).map((s) => `<img src="${esc(s)}" alt="">`).join('') : `<span class="pic-none">${esc(p.date)}</span>`}</div>` : ''}<small>${esc(p.date)}${p.count > 1 ? `, ${p.count} photos` : ''}</small>${p.caption ? `<p>${esc(p.caption)}</p>` : ''}</figure>`).join('')}</div>
       <p class="p" data-a>${n > shown.length ? `Your newest ${words[shown.length]}. ` : ''}${few ? 'You post rarely, and you post on purpose.' : (D.days / n < 1.5 ? `About ${Math.round(n / D.days)} a day.` : `About one every ${Math.round(D.days / n)} days.`)}${D.profile.followers ? ` ${fmt(D.profile.followers)} followers saw ${n === 1 ? 'it' : n === 2 ? 'both' : 'them'}.` : ''}</p>`;
@@ -444,6 +457,7 @@ export const slides = [
     id: 'music', ch: 'The camera', theme: 't-forest', dur: 8,
     needs: (D) => D.music.length >= 1,
     html: (D) => `
+      <p class="k serif-k" data-a>Saved audio</p>
       <h2 class="h">${reveal(D.music.length === 1 ? 'The song' : 'The songs')}${reveal('you saved')}</h2>
       <div class="grow"></div>
       <ol class="tracks" data-a>${D.music.slice(0, 5).map((m, k) => `<li><span class="disc" style="animation-delay:${-k * 0.4}s"></span><div><b>${esc(m.title.replace(/\s*\(From.*\)$/, ''))}</b><span>${esc(m.artist)}</span></div></li>`).join('')}</ol>
@@ -463,6 +477,7 @@ export const slides = [
       ].filter(Boolean);
       const seen = [D.places.length ? `${D.places.length} place${D.places.length === 1 ? '' : 's'} of interest` : '', D.totals.adsSeen ? `${fmt(D.totals.adsSeen)} ads in your last ${D.windows.adsSeen?.days || D.days} days alone` : ''].filter(Boolean);
       return `
+      <p class="k" data-a>The mirror · Ad dossier</p>
       <h2 class="h">${reveal('Instagram’s')}${reveal('file on you')}</h2>
       <div class="dossier grow" data-a>
         <div class="dossier-head"><span>Ad profile</span><span>@${esc(D.profile.username)}</span></div>
@@ -498,7 +513,7 @@ export const slides = [
       }[D.archetype.id] || [[t.activeDays, 'active days'], [D.allEvents, 'things done']];
       const pair = [...by, [t.dmTotal, 'messages'], [t.likes, 'likes']].filter((x) => x[0] > 0).filter((x, k, a) => a.findIndex((y) => y[1] === x[1]) === k).slice(0, 2);
       return `
-      <p class="k" data-a>So, what kind of Instagram person were you?</p>
+      <p class="k serif-k" data-a>Your ScrollBack archetype</p>
       <div class="type-card" data-a>
         <div class="badge" data-pop aria-hidden="true"></div>
         <p class="type-adj" data-a>${D.archetype.also ? `also: ${esc(D.archetype.also)}` : 'Your type'}</p>
@@ -515,27 +530,42 @@ export const slides = [
     html: (D) => {
       const t = D.totals;
       const cells = [
-        t.likes && ['Liked', fmt(t.likes)],
+        t.likes && ['Likes given', fmt(t.likes)],
         t.dmTotal && ['Messages', fmt(t.dmTotal)],
         D.textAge && D.textAge.top.length >= 2 && ['Texting age', `${D.textAge.age}<span class="gen">${esc(D.textAge.gen)}</span>`],
         t.stories && ['Stories posted', fmt(t.stories)],
-        t.saved && ['Saved for later', fmt(t.saved)],
+        t.saved && ['Saved posts', fmt(t.saved)],
         D.allEvents >= 100 && ['Peak hour', hourLabel(D.peakHour)],
-        D.emoji.dm[0] && ['Emoji', `${esc(D.emoji.dm[0].e)} ×${fmt(D.emoji.dm[0].count)}`],
+        D.emoji.dm[0] && ['Top emoji', `${esc(D.emoji.dm[0].e)} ×${fmt(D.emoji.dm[0].count)}`],
         D.creators.liked[0] && ['Top creator', `@${esc(D.creators.liked[0].handle)}`],
-        D.words[0] && ['Most-typed word', esc(D.words[0].w)],
-        t.posts && ['Posts', fmt(t.posts)],
+        D.words[0] && ['Top word', esc(D.words[0].w)],
+        t.posts && ['Grid posts', fmt(t.posts)],
         t.comments && ['Comments', fmt(t.comments)],
         D.profile.followers && ['Followers', fmt(D.profile.followers)],
       ].filter(Boolean);
       const grid = cells.slice(0, Math.min(10, cells.length - (cells.length % 2)));   // 10 on tall screens; CSS drops the last row on short ones
       return `
       <div class="poster" id="poster" data-a>
-        <div class="pt"><div class="pt-l"><h2 class="h">${esc(BRAND.name)}<br><em>’${D.year % 100}</em></h2><span class="sig"><svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="none" stroke="currentColor" stroke-width="18"/><path d="M98 66L60 100l38 34V66zm42 0l-38 34 38 34V66z" fill="var(--mark-bow, #ff4a1c)"/></svg>${esc(watermarkLabel())}</span></div>${avatar(D)}</div>
+        <div class="pt">
+          <div class="pt-l">
+            <span class="pt-ed">${D.year} EDITION · ${D.dmDaily.length && D.silentDays === 0 ? 'ZERO SILENT DAYS' : D.days >= 360 ? 'FULL YEAR' : `${D.days} DAYS`}</span>
+            <h2 class="h">${esc(BRAND.name)} <em>’${D.year % 100}</em></h2>
+          </div>
+          ${avatar(D)}
+        </div>
+        <div class="pt-hero">
+          <div class="pt-type">
+            <small class="lbl">${D.archetype.also ? `Also: ${esc(D.archetype.also)}` : 'Year-end Archetype'}</small>
+            <div class="h type-name">${esc(D.archetype.name)}</div>
+          </div>
+          <span class="pt-user">@${esc(D.profile.username)}</span>
+        </div>
         <div class="grid">${grid.map(([k, v]) => `<div><small>${k}</small><b data-fit>${v}</b></div>`).join('')}</div>
-        <div><small class="lbl">Type</small><div class="h type-name">${esc(D.archetype.name)}</div></div>
-        <div class="foot"><span>@${esc(D.profile.username)}</span><span>${D.dmDaily.length && D.silentDays === 0 ? 'Not one silent day' : D.days >= 360 ? `${D.year}` : `${D.days} days`}</span></div>
-        <div class="ribbon" aria-hidden="true"><i style="background:var(--tomato)"></i><i style="background:var(--cobalt)"></i><i style="background:var(--yolk)"></i><i style="background:var(--forest)"></i><i style="background:var(--blush)"></i></div>
+        <div class="foot">
+          <span class="sig"><svg class="sb-mark" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><rect x="20" y="20" width="160" height="160" rx="34" fill="#101010"/><path d="M96 66L58 100l38 34V66zm42 0l-38 34 38 34V66z" fill="#B9A3FF"/><circle cx="148" cy="52" r="10" fill="#D9FA72"/></svg>${esc(watermarkLabel())}</span>
+          <span class="foot-tag">${esc(BRAND.tagline)}</span>
+        </div>
+        <div class="ribbon" aria-hidden="true"><i style="background:var(--sb-midnight)"></i><i style="background:var(--sb-lavender)"></i><i style="background:var(--sb-lime)"></i><i style="background:var(--sb-coral)"></i></div>
       </div>
       <label class="share-opt" data-a><input type="checkbox" id="includePersonal" /><span>Include personal info in saved exports <small>(Safe to Share is on by default)</small></span></label>
       <div class="actions" data-a><button class="btn" id="save">Save image</button><button class="btn" id="video">Save video</button><button class="btn ghost again" id="again" aria-label="Watch again"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.6h4.6"/></svg></button></div>`;
