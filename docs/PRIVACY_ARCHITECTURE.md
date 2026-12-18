@@ -1,60 +1,54 @@
-# ScrollBack — Privacy & Client-Side Architecture
+# ScrollBack — Privacy & Client-Side Architecture (Phase 06 Updated)
 
-*Internal baseline document for Phase 05B and foundation for the Phase 08 privacy and security audit.*
+*Internal architecture baseline updated after Phase 06 Web Worker & large-archive optimisations.*
 
-> **Note on verification scope:** Behaviour marked as *Implemented* has been built and verified via static inspection and Node-based synthetic/unit suites. Items marked *Pending runtime verification* require live browser DevTools, network-tab, and WebCodecs export testing before making production claims.
+> **Verification Scope Note:** Behaviour marked *Implemented & Tested* has been verified through static source review and Node-based instrumented/benchmark suites (`phase04.mjs`, `phase05.mjs`, `phase05b.mjs`, `phase06.mjs`, `audit`, `edge`, `population`, `vite build`). Items marked *Pending browser verification* require live mobile & desktop browser testing (DevTools Network, Memory/Heap profiler, real 616 MB ZIP upload, PNG download, WebCodecs MP4 encode) in Phase 08.
 
 ---
 
-## 1. Archive Selection
-- Users select local `.zip` files (including multi-part exports) via `<input type="file">`, drag-and-drop, or unzipped directories via `webkitdirectory` in [index.html](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/index.html) and [src/main.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/main.js).
-- No Instagram credentials, OAuth flows, tokens, or passwords are requested or handled.
+## 1. Archive Selection & Decompression Caps
+- Local file selection (`<input type="file">`, drag-and-drop, `webkitdirectory`) in [src/main.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/main.js) accepts single `.zip`, split `.zip` parts, and unzipped folders.
+- No Instagram password, login, OAuth token, or backend server is used.
+- `zipSource()` ([src/ingest/source.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/source.js)) inspects only central-directory headers upfront (`useWebWorkers: false` inside `@zip.js/zip.js`) and enforces hard decompression guards:
+  - `150 MB` uncompressed max per text/JSON entry (`MAX_TEXT_ENTRY_BYTES`)
+  - `100 MB` uncompressed max per media entry (`MAX_BLOB_ENTRY_BYTES`)
+  - `1 GB` cumulative decompressed read budget per session (`MAX_TOTAL_READ_BYTES`)
+  - `250,000` maximum entry count (`MAX_ARCHIVE_ENTRIES`)
+  - Explicit detection and rejection of unsupported encrypted entries (`code: 'encrypted'`).
 
-## 2. Archive Metadata & Central Directory Inspection
-- `zipSource()` ([src/ingest/source.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/source.js)) uses `@zip.js/zip.js` to read only the ZIP central directory and index entry paths (`paths`). Entries are decoded lazily per file.
-- Safety caps enforced on decompression: `150 MB` per text/JSON entry (`MAX_TEXT_ENTRY_BYTES`), `100 MB` per media blob (`MAX_BLOB_ENTRY_BYTES`), and `1 GB` cumulative session decompression budget (`MAX_TOTAL_READ_BYTES`).
+## 2. O(1) Selective Indexing & Content Only Exclusion
+- `makeSource()` ([src/ingest/source.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/source.js)) builds a basename lookup bucket (`byBase`) once per archive so media URI resolution (`resolve()`) runs in `O(1)` time without linear scans over unrelated files.
+- `isMessagePath(path)` ([src/ingest/extract.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/extract.js)) identifies message JSONs and media (`messages/`, `inbox/`, `e2ee_cutover/`, `message_requests/`, `archived_threads/`, `filtered_threads/`, `secret_conversations/`, `threads_and_replies/`, `chat_history/`, `message_<n>.json`, and attachment images).
+- When `analysisMode === 'content-only'` (the default):
+  - Neither main thread nor Web Worker calls `text()`, `json()`, `blob()`, or decompression on any message entry or attachment.
+  - Non-message lookups filter out `!isMessagePath(p)`.
+  - `raw.skippedMessages` records only path counts for empty-archive UX (`messagesOnly`).
 
-## 3. Analysis-Mode Permissions (`Content Only` vs `Full Experience`)
-- **`Content Only`** (`ANALYSIS_MODES.CONTENT_ONLY`, selected by default): permits only non-message activity categories (likes, saves, searches, followers/following, creators, content interests, ads interests, stories, grid posts, saved music).
-- **`Full Experience`** (`ANALYSIS_MODES.FULL`, explicit opt-in required): additionally permits reading supported DM conversation JSON threads (`inbox/<thread>/message_*.json`).
-- Permission is passed explicitly to `load(src, progress, { analysisMode })` and `summarize(raw, { year, tz, analysisMode })` in [src/ingest/extract.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/extract.js).
+## 3. Dedicated Web Worker & Identical Fallback
+- Real archive files run inside a module Web Worker ([src/ingest/worker.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/worker.js)) coordinated by [src/ingest/pipeline.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/ingest/pipeline.js); main thread falls back transparently to identical in-tab execution when `Worker` is unavailable or programmatic `source` objects are used.
+- **Independent permission validation**: Inside `worker.js`, `resolveAnalysisMode(msg.analysisMode)` always resets unknown/missing values to `'content-only'`.
+- **Zero raw-message transfer across threads**: Raw parsed `threads` remain strictly inside the Worker during `Full Experience`; only compact derived summaries (`data`) and up to ~27 needed non-message `Blob`s (`neededMediaUris(D)`) return via `postMessage`.
 
-## 4. Message File Exclusion & In-Memory Bounds
-- `isMessagePath(path)` conservatively identifies message folders and filenames (`messages/`, `inbox/`, `e2ee_cutover/`, `message_requests/`, `archived_threads/`, `filtered_threads/`, `secret_conversations/`, `threads_and_replies/`, `chat_history/`, `message_<n>.json`, and message media attachments).
-- In `Content Only` mode:
-  - `load()` inspects only path strings to count skipped message paths (`raw.skippedMessages`) and does **not** call `src.text()`, `src.json()`, or `src.blob()` on any message entry.
-  - Non-message `FILES` lookups also filter `!isMessagePath(p)`.
-  - `summarize()` skips DM thread iteration completely (`threadsInput = []`).
-  - `attachMedia()` refuses resolving message-directory media URIs cleanly.
+## 4. Statistical Aggregation & Media Memory Lifecycle
+- Single-pass DM aggregation bounds per-quarter vocabulary maps (`> 4,000` keys prune singletons), bounds `myWords` (`pruneBelow(8000)`), and omits empty `reactions` sub-arrays to keep heap bounded on 100k–250k message exports.
+- `extractMediaBlobs()` decodes only required non-message images (profile avatar, up to 18 stories, and max 2 frames for the newest 4 posts) using bounded concurrency (`MEDIA_CONCURRENCY = 4`).
+- `attachMedia()` scales oversized photos (`> 1280px` longest edge) via `createImageBitmap` + `OffscreenCanvas`/`canvas`, closes `ImageBitmap` immediately in `finally`, and tracks every `objectURL` for deterministic revocation on year switch, mode switch, cancel, or restart.
 
-## 5. Local Parsing & Aggregation
-- All JSON extraction and date/timezone math happen strictly inside browser memory (`extract.js`).
-- Quarterly vocabulary counters bound in-memory maps (`> 4,000` keys prune singletons) and strip email addresses, phone patterns, URLs, and `@handles` before tokenization.
-- Derived statistics flow into `derive()` (`src/slides.js`), `persona()` (`src/persona.js`), `computeAwards()` (`src/awards.js`), and `composeLetter()` (`src/letter.js`).
+## 5. Mode Switching, Cancellation & Session Reset
+- Session sequence counters (`seq`) drop stale async responses from canceled or superseded uploads/mode switches.
+- Switching **Content Only → Full Experience** requires explicit `window.confirm()` before re-ingesting with `analysisMode: 'full'`.
+- Switching **Full Experience → Content Only** or clicking **Cancel processing** (`#cancelWork`) aborts active `AbortController`s, terminates any live Worker immediately (releasing its heap cleanly, subject to browser GC timing), revokes `objectURL`s, closes `ZipReader` instances, clears `lastInput` (on reset), and returns cleanly to Landing/Studio.
 
-## 6. Inherently Shareable Year-End Letter
-- `composeLetter()` (`src/letter.js`) never interpolates conversation partner names, usernames, message quotes, searches, identifying vocabulary, or relationship labels — regardless of `Safe to Share` state.
-- In `Content Only` mode, it reads strictly non-message statistics. In `Full Experience`, it reads only non-identifying aggregate figures.
+## 6. PNG / MP4 Exports & Shareable Letter
+- `Safe to Share` defaults ON for all PNG & MP4 exports (`redactData(D)`).
+- `composeLetter()` ([src/letter.js](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/src/letter.js)) never accesses usernames, partner names, message excerpts, searches, or personal vocabulary in either analysis mode or `Safe to Share` setting.
+- PNG export (`player.js` `toStory`) closes temporary `ImageBitmap` and zeroes 1080×1920 `<canvas>` dimensions immediately on completion; MP4 export (`reel.js` `recordReel`) keeps 1 frame in flight, clears shrunk image cache `imgCache`, destroys screenshot context, zeroes the output `<canvas>`, and removes `.reel-rig` in `finally`.
 
-## 7. Story Sequence & Poster Personalisation
-- Visual edition (`editorial`, `after-hours`, `memory-book`), language (`en`, `hi`), poster layout (`numbers`, `personality`, `memory`), poster metric picks, and story sequence choices are kept solely in ephemeral in-memory session state (`prefs` inside `src/main.js`).
-- Theme selection previews use hardcoded synthetic demo snippets (`THEMES[id].preview`) so private data never appears inside selection UIs.
+## 7. CSP, Network & Browser Storage
+- CSP in [public/_headers](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/public/_headers) preserves `worker-src 'self' blob:;` alongside zero external fonts (`@fontsource*` bundled locally) and zero analytics (`src/analytics.js` no-op).
+- Private archive data is never persisted to `localStorage`, `IndexedDB`, or cookies (`reel.js` temporarily tracks non-identifying progress `%` only in `sessionStorage` during active MP4 render and clears it afterward).
 
-## 8. Safe to Share Redaction & PNG / MP4 Exports
-- `Safe to Share` defaults to **ON** for both single-card/poster PNG saves and WebCodecs MP4 exports (`player.js`, `reel.js`). Disabling it requires user interaction (plus confirmation dialog on real exports).
-- `redactData(D)` (`src/privacy/redact.js`) produces a separate redacted clone (`R`) replacing usernames (`private`), profile photos, chat/group names (`Friend 1`, `Group 1`), creator handles (`creator.1`), searches, captions, locations, visited domains, and clearing `vocabEvolution` before off-screen DOM rasterisation (`exportSafeSlide` / `recordReel`).
-- Exported filenames use `safeFileStem(D, safeMode)` (`scrollback-<year>-<context>.png` vs `scrollback-<year>-<handle>-<context>.png`).
-
-## 9. Mode Switching, Session Reset & Cleanup
-- Switching **Content Only → Full Experience** prompts explicit confirmation (`window.confirm`) before re-running `open({ ...lastInput, analysisMode: 'full' })`.
-- Switching **Full Experience → Content Only** or triggering `Restart` calls `cleanup()`, revokes created object URLs (`revokeMedia()`), closes `ZipReader` streams, nulls `raw` and `D`, and re-ingests with `analysisMode: 'content-only'` so zero private DM state lingers.
-
-## 10. Network Dependencies & Browser Storage
-- **Network requests**: Implemented cleanly zero-tracker (`src/analytics.js` no-op), zero Google Fonts CDNs (`@fontsource*` bundled locally under SIL OFL 1.1), tightened CSP in [public/_headers](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/public/_headers). *Runtime confirmation via browser network monitor for every flow remains part of Phase 08.*
-- **Browser storage**: Private Instagram archives, DMs, parsed JSON trees, and user preferences are **never** written to `localStorage`, IndexedDB, or cookies. (`reel.js` writes only non-identifying crash-recovery card count/progress `%` temporarily to `sessionStorage` during active video encoding and deletes it upon completion/abort.)
-
-## 11. Remaining Runtime Verification Queue (Phase 08)
-1. Live Chromium/Safari network inspection across landing, upload (`Content Only` & `Full Experience`), mode switch, PNG download, and WebCodecs MP4 encode confirming zero unexpected outbound requests.
-2. Live heap profiling on >500 MB and >1 GB ZIP exports across mobile & desktop browsers.
-3. End-to-end visual + export verification of `Safe to Share` redaction pixels on generated PNGs and decoded MP4 frames.
-4. Security review of ZIP parser error recovery and CSP headers on target production host.
+## 8. Remaining Browser / Phase 08 Verification Queue
+1. Manual & DevTools profiling of the owner's real ~616 MB Instagram export in Chrome & Safari (Network, Heap, Main-Thread responsiveness).
+2. Mobile browser testing across iOS Safari & Android Chrome (Content Only vs Full Experience, mid-processing cancel, WebCodecs MP4 encode/fallback).
+3. Pixel verification of PNG & MP4 exports across all 3 visual themes and English/Hinglish.

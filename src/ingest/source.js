@@ -1,26 +1,42 @@
 // A "source" is the export as a flat list of paths, however it arrived:
-// one or more zip files (read lazily, so multi-GB exports never load whole),
+// one or more zip files (read lazily from central directory, so multi-GB exports never load whole),
 // or a folder someone already unzipped (Safari unzips downloads by itself).
 //
-// source = { names, paths, text(path), blob(path), find(key) }
+// source = { names, paths, root, has, resolve, text, json, blob, find, close, stats }
 
 const ANCHORS = /(^|\/)(your_instagram_activity|personal_information|connections|ads_information|logged_information|media|content|messages|likes|comments|account_information)\//;
 
-export function makeSource(entries, names = []) {
+export const MAX_TEXT_ENTRY_BYTES = 150 * 1024 * 1024;   // 150 MB uncompressed per JSON/text entry
+export const MAX_BLOB_ENTRY_BYTES = 100 * 1024 * 1024;   // 100 MB uncompressed per media entry
+export const MAX_TOTAL_READ_BYTES = 1024 * 1024 * 1024;  // 1 GB cumulative decompressed read budget
+export const MAX_ARCHIVE_ENTRIES = 250000;               // Protect tab against path-explosion ZIP bombs
+
+export function makeSource(entries, names = [], opts = {}) {
   const paths = [...entries.keys()].filter((p) => !/(^|\/)(__MACOSX|\.DS_Store)/.test(p));
-  // where the export starts inside the archive ("instagram-name-2026-12-09/…" or nothing)
+  // Where the export starts inside the archive ("instagram-name-2026-12-09/…" or nothing)
   const roots = new Map();
+  const byBase = new Map();
   for (const p of paths) {
     const m = ANCHORS.exec(p);
     if (m) { const r = p.slice(0, m.index + m[1].length); roots.set(r, (roots.get(r) || 0) + 1); }
+    const slash = p.lastIndexOf('/');
+    const base = slash >= 0 ? p.slice(slash + 1) : p;
+    let bucket = byBase.get(base);
+    if (!bucket) { bucket = []; byBase.set(base, bucket); }
+    bucket.push(p);
   }
   const root = [...roots].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
 
+  // O(1) resolution via root prefix, direct key, or basename bucket
   const resolve = (uri) => {
     if (!uri) return null;
     if (entries.has(root + uri)) return root + uri;
     if (entries.has(uri)) return uri;
-    return paths.find((p) => p.endsWith('/' + uri)) || null;
+    const base = uri.slice(uri.lastIndexOf('/') + 1);
+    const cands = byBase.get(base);
+    if (!cands) return null;
+    const needle = '/' + uri;
+    return cands.find((p) => p.endsWith(needle) || p === uri) || null;
   };
 
   return {
@@ -31,10 +47,13 @@ export function makeSource(entries, names = []) {
     resolve,
     text: (p) => entries.get(p).text(),
     async json(p) {
-      try { return JSON.parse(await entries.get(p).text()); } catch { return null; }
+      const e = entries.get(p);
+      if (!e) return null;
+      const raw = await e.text();
+      try { return JSON.parse(raw); } catch { return null; }
     },
     blob: (p) => entries.get(p)?.blob?.() ?? null,
-    // all paths matching the first pattern group that matches anything
+    // All paths matching the first pattern group that matches anything
     find(patterns, exclude) {
       for (const re of patterns) {
         const hit = paths.filter((p) => re.test(p) && !(exclude && exclude.test(p)));
@@ -42,30 +61,38 @@ export function makeSource(entries, names = []) {
       }
       return [];
     },
+    close: opts.close || (async () => {}),
+    stats: opts.stats || (() => ({ entriesTotal: paths.length, bytesRead: 0 })),
   };
 }
 
 const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', mp4: 'video/mp4' };
 const mimeOf = (p) => MIME[p.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
-// Decompression safety caps: generous enough for multi-year legitimate exports,
-// while protecting the browser tab against malformed archives or ZIP bombs.
-const MAX_TEXT_ENTRY_BYTES = 150 * 1024 * 1024;   // 150 MB uncompressed per JSON/text entry
-const MAX_BLOB_ENTRY_BYTES = 100 * 1024 * 1024;   // 100 MB uncompressed per media entry
-const MAX_TOTAL_READ_BYTES = 1024 * 1024 * 1024;  // 1 GB cumulative decompressed read budget
-
 function limitError(message) {
   return Object.assign(new Error(message), { code: 'limit' });
 }
 
-// zip files, read with zip.js: only the central directory is read up front
-export async function zipSource(files) {
+function encryptedError(label) {
+  return Object.assign(new Error(`Archive entry uses unsupported encryption (${label}).`), { code: 'encrypted' });
+}
+
+// Zip files read lazily from central directory via zip.js; never extracts unneeded media or skipped entries.
+export async function zipSource(files, { signal } = {}) {
   const { ZipReader, BlobReader, TextWriter, BlobWriter } = await import('@zip.js/zip.js');
   const entries = new Map();
   const readers = [];
   let bytesRead = 0;
+  let totalEntries = 0;
+  let closed = false;
+
+  const abortCheck = () => {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    if (closed) throw new DOMException('Archive reader closed', 'AbortError');
+  };
 
   const reserve = (size, maxEntry, label) => {
+    abortCheck();
     if (size > maxEntry) throw limitError(`Archive entry exceeds safety limit (${label}).`);
     if (bytesRead + size > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
   };
@@ -75,44 +102,87 @@ export async function zipSource(files) {
     if (bytesRead > MAX_TOTAL_READ_BYTES) throw limitError('Archive exceeds cumulative decompression budget.');
   };
 
-  for (const f of files) {
-    const reader = new ZipReader(new BlobReader(f));
-    readers.push(reader);
-    const list = await reader.getEntries();
-    for (const e of list) {
-      if (e.directory) continue;
-      const reported = Number(e.uncompressedSize) || 0;
-      entries.set(e.filename, {
-        async text() {
-          reserve(reported, MAX_TEXT_ENTRY_BYTES, e.filename);
-          const str = await e.getData(new TextWriter('utf-8'));
-          commit(str.length * 2, MAX_TEXT_ENTRY_BYTES * 2, e.filename);
-          return str;
-        },
-        async blob() {
-          reserve(reported, MAX_BLOB_ENTRY_BYTES, e.filename);
-          const b = await e.getData(new BlobWriter(mimeOf(e.filename)));
-          commit(b.size, MAX_BLOB_ENTRY_BYTES, e.filename);
-          return b;
-        },
-      });
+  try {
+    for (const f of files) {
+      abortCheck();
+      const reader = new ZipReader(new BlobReader(f), { useWebWorkers: false });
+      readers.push(reader);
+      const list = await reader.getEntries();
+      for (const e of list) {
+        if (e.directory) continue;
+        if (++totalEntries > MAX_ARCHIVE_ENTRIES) {
+          throw limitError('Archive entry count exceeds safety limit.');
+        }
+        const reported = Number(e.uncompressedSize) || 0;
+        entries.set(e.filename, {
+          async text() {
+            if (e.encrypted) throw encryptedError(e.filename);
+            reserve(reported, MAX_TEXT_ENTRY_BYTES, e.filename);
+            try {
+              const str = await e.getData(new TextWriter('utf-8'));
+              commit(str.length * 2, MAX_TEXT_ENTRY_BYTES * 2, e.filename);
+              return str;
+            } catch (err) {
+              if (/encrypt|password/i.test(String(err?.message))) throw encryptedError(e.filename);
+              throw err;
+            }
+          },
+          async blob() {
+            if (e.encrypted) throw encryptedError(e.filename);
+            reserve(reported, MAX_BLOB_ENTRY_BYTES, e.filename);
+            try {
+              const b = await e.getData(new BlobWriter(mimeOf(e.filename)));
+              commit(b.size, MAX_BLOB_ENTRY_BYTES, e.filename);
+              return b;
+            } catch (err) {
+              if (/encrypt|password/i.test(String(err?.message))) throw encryptedError(e.filename);
+              throw err;
+            }
+          },
+        });
+      }
     }
+  } catch (err) {
+    await Promise.allSettled(readers.map((r) => r.close()));
+    throw err;
   }
-  const source = makeSource(entries, files.map((f) => f.name));
-  source.close = async () => { await Promise.allSettled(readers.map((r) => r.close())); };
-  return source;
+
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await Promise.allSettled(readers.map((r) => r.close()));
+  };
+  return makeSource(entries, files.map((f) => f.name), {
+    close,
+    stats: () => ({ entriesTotal: totalEntries, bytesRead }),
+  });
 }
 
-// loose files with their folder paths (folder picker or a dropped folder)
+// Loose files with their folder paths (folder picker or dropped folder)
 export function fileSource(items) {
   const entries = new Map();
+  let bytesRead = 0;
   for (const { path, file } of items) {
-    entries.set(path, { text: () => file.text(), blob: () => Promise.resolve(file) });
+    entries.set(path, {
+      text: async () => {
+        if (file.size > MAX_TEXT_ENTRY_BYTES) throw limitError(`File exceeds safety limit (${path}).`);
+        const s = await file.text();
+        bytesRead += s.length;
+        return s;
+      },
+      blob: async () => {
+        if (file.size > MAX_BLOB_ENTRY_BYTES) throw limitError(`Media exceeds safety limit (${path}).`);
+        bytesRead += file.size;
+        return file;
+      },
+    });
   }
-  return makeSource(entries, [items[0]?.path.split('/')[0] || 'folder']);
+  return makeSource(entries, [items[0]?.path.split('/')[0] || 'folder'], {
+    stats: () => ({ entriesTotal: entries.size, bytesRead }),
+  });
 }
 
-// walk a dropped folder (DataTransferItem.webkitGetAsEntry)
+// Walk a dropped folder (DataTransferItem.webkitGetAsEntry)
 export async function readDroppedEntries(entries) {
   const out = [];
   const walk = async (entry, prefix) => {

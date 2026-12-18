@@ -506,6 +506,7 @@ body.dragging .dropveil { opacity: 1; }
 .work-steps em { font: 600 12.5px/1 var(--text); font-style: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
 @keyframes spin { to { rotate: 360deg; } }
 .work-note { font: 500 13.5px/1.4 var(--text); opacity: 0.65; max-width: 44ch; }
+.work-cancel { justify-self: start; margin-top: 8px; color: var(--sb-ivory); border-color: rgba(245, 241, 232, 0.35); }
 
 .ready { background: var(--sb-ivory); color: var(--sb-midnight); padding: clamp(20px, 4vw, 40px); }
 .ready-card {

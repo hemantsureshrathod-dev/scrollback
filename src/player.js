@@ -692,10 +692,17 @@ export function play(D, slides, { onExit, onStudio, onCustomPoster, start, theme
     const g = c.getContext('2d');
     g.fillStyle = bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#141011'; g.fillRect(0, 0, W, H);
     g.imageSmoothingQuality = 'high';
-    const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
-    g.drawImage(img, x, y, w, h);
-    if (node.id !== 'poster') stamp(g, node, x, y, w, h);
-    return new Promise((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('Could not render this card as a PNG.'))), 'image/png'));
+    try {
+      const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
+      g.drawImage(img, x, y, w, h);
+      if (node.id !== 'poster') stamp(g, node, x, y, w, h);
+    } finally {
+      img.close?.();
+    }
+    return new Promise((r, j) => c.toBlob((b) => {
+      c.width = 0; c.height = 0;
+      b ? r(b) : j(new Error('Could not render this card as a PNG.'));
+    }, 'image/png'));
   }
   // write the site's address in the card's empty bottom padding, so a card shared on its own still
   // leads back here (the poster already carries it)

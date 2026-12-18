@@ -127,6 +127,10 @@ const vecValues = (j) => {
 // ---------- counters ----------
 class Counter extends Map {
   add(k, n = 1) { this.set(k, (this.get(k) || 0) + n); }
+  pruneBelow(limit = 8000) {
+    if (this.size <= limit) return;
+    for (const [k, v] of this) if (v <= 1) this.delete(k);
+  }
   top(n, key = 'handle') { return [...this].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => ({ [key]: k, count: v })); }
 }
 
@@ -156,7 +160,9 @@ const WEEKDAY_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // ---------- 1. read the files ----------
-export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_MODES.CONTENT_ONLY } = {}) {
+export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_MODES.CONTENT_ONLY, signal } = {}) {
+  const abortCheck = () => { if (signal?.aborted) throw new DOMException('Aborted', 'AbortError'); };
+  abortCheck();
   const mode = resolveAnalysisMode(analysisMode);
   const allowMessages = mode === ANALYSIS_MODES.FULL;
   const json = src.paths.filter((p) => p.endsWith('.json'));
@@ -181,6 +187,7 @@ export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_M
   const keys = Object.keys(FILES);
   let k = 0;
   for (const key of keys) {
+    abortCheck();
     progress({ step: 'files', done: k++, total: keys.length });
     // Conservative boundary: non-message lookups exclude message paths in Content Only mode.
     const paths = src.find(FILES[key], NOT_HERE).filter((p) => allowMessages || !isMessagePath(p));
@@ -189,7 +196,10 @@ export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_M
     } else {
       const items = [];
       // a loop, not push(...list): spreading a 300k-record file overflows the call stack
-      for (const p of paths) for (const x of asList(await src.json(p))) items.push(x);
+      for (const p of paths) {
+        abortCheck();
+        for (const x of asList(await src.json(p))) items.push(x);
+      }
       raw[key] = items;
     }
     await tick();
@@ -205,16 +215,19 @@ export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_M
     }
     let t = 0;
     for (const files of byThread.values()) {
+      abortCheck();
       if (t % 8 === 0) { progress({ step: 'messages', done: t, total: byThread.size }); await tick(); }
       t++;
       const th = { title: '', participants: [], messages: [] };
       for (const p of files.sort()) {
+        abortCheck();
         const d = await src.json(p);
         if (!d) continue;
         th.title = clean(d.title) || th.title;
         if (d.participants?.length) th.participants = d.participants.map((x) => clean(x.name));
         for (const m of d.messages || []) {
           const link = m.share?.link || '';
+          const reacts = m.reactions?.length ? m.reactions.map((x) => [fix(x.actor || ''), fix(x.reaction || '')]) : undefined;
           th.messages.push({
             t: ms(m.timestamp_ms || m.timestamp || 0),
             s: clean(m.sender_name),
@@ -223,7 +236,7 @@ export async function load(src, progress = () => {}, { analysisMode = ANALYSIS_M
             audio: !!m.audio_files?.length,
             photo: !!m.photos?.length,
             att: !!(m.photos || m.videos || m.audio_files || m.sticker || m.gifs || m.share),
-            r: m.reactions?.map((x) => [fix(x.actor || ''), fix(x.reaction || '')]),
+            r: reacts,
           });
         }
       }
@@ -497,6 +510,7 @@ export function summarize(raw, { year, tz, analysisMode } = {}) {
           }
           laughs += (m.c.toLocaleLowerCase().match(LAUGH_RE) || []).length;
           for (const w of wordsIn(m.c, skip)) myWords.add(w);
+          myWords.pruneBelow(8000);
           const vwMap = qWords[qi];
           for (const w of wordsIn(cleanVocab(m.c), skip)) {
             if (w.length < 2 || /\d/.test(w)) continue;
@@ -701,30 +715,107 @@ export function summarize(raw, { year, tz, analysisMode } = {}) {
 }
 
 const SAFE_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const MAX_MEDIA_DIM = 1280;
+const MEDIA_CONCURRENCY = 4;
+
+async function runPool(items, concurrency, fn, signal) {
+  let idx = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (idx < items.length) {
+      if (signal?.aborted) return;
+      const item = items[idx++];
+      await fn(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
+// Return unique image URIs actually shown on cards (avatar + up to 18 stories + 2 frames for newest 4 posts)
+export function neededMediaUris(D) {
+  const uris = new Set();
+  if (D._avatarUri) uris.add(D._avatarUri);
+  for (const s of D.storyMedia || []) if (s.uri) uris.add(s.uri);
+  for (const p of (D.posts || []).slice(-4)) {
+    for (const u of (p.uris || []).slice(0, 2)) uris.add(u);
+  }
+  return [...uris];
+}
+
+// Extract only needed raw Blobs with bounded concurrency, obeying Content Only path exclusion.
+export async function extractMediaBlobs(raw, D, { signal } = {}) {
+  const blobs = new Map();
+  if (!raw?.src) return blobs;
+  const list = neededMediaUris(D);
+  await runPool(list, MEDIA_CONCURRENCY, async (uri) => {
+    if (signal?.aborted || !/\.(jpe?g|png|webp|gif)$/i.test(uri || '')) return;
+    const p = raw.src.resolve(uri);
+    if (!p || (raw.analysisMode !== ANALYSIS_MODES.FULL && isMessagePath(p))) return;
+    try {
+      const b = await raw.src.blob(p);
+      if (b && b.size && (!b.type || SAFE_IMAGE_MIME.has(b.type.toLowerCase()))) {
+        blobs.set(uri, b);
+      }
+    } catch { /* ignore individual bad image */ }
+  }, signal);
+  return blobs;
+}
+
+async function decodeAndScaleBlob(blob) {
+  if (typeof createImageBitmap !== 'function') return blob;
+  let bmp = null;
+  try {
+    bmp = await createImageBitmap(blob).catch(() => null);
+    if (!bmp) return null;
+    const maxSide = Math.max(bmp.width, bmp.height);
+    if (maxSide <= MAX_MEDIA_DIM) return blob;
+    const scale = MAX_MEDIA_DIM / maxSide;
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const cv = new OffscreenCanvas(w, h);
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(bmp, 0, 0, w, h);
+      return await cv.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+    }
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      return await new Promise((res) => cv.toBlob((out) => res(out || blob), 'image/jpeg', 0.86));
+    }
+    return blob;
+  } finally {
+    bmp?.close?.();
+  }
+}
 
 // ---------- 4. photos, as object URLs (browser only) ----------
-export async function attachMedia(raw, D) {
+export async function attachMedia(raw, D, { blobs = null, signal } = {}) {
   const urls = [];
-  const url = async (uri) => {
-    if (!/\.(jpe?g|png|webp|gif)$/i.test(uri || '')) return null;
-    const p = raw.src.resolve(uri);
-    if (!p || (raw.analysisMode !== ANALYSIS_MODES.FULL && isMessagePath(p))) return null;
-    try {
-      const blob = await raw.src.blob(p);
-      if (!blob || !blob.size || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return null;
-      if (typeof createImageBitmap === 'function') {
-        const bmp = await createImageBitmap(blob).catch(() => null);
-        if (!bmp) return null;
-        bmp.close();
-      }
-      const u = URL.createObjectURL(blob);
-      urls.push(u);
-      return u;
-    } catch { return null; }
-  };
-  D.profile.avatar = D._avatarUri ? await url(D._avatarUri) : null;
-  for (const s of D.storyMedia) s.src = await url(s.uri);
+  const resolved = new Map();
+  const list = neededMediaUris(D);
+  await runPool(list, MEDIA_CONCURRENCY, async (uri) => {
+    if (signal?.aborted || !/\.(jpe?g|png|webp|gif)$/i.test(uri || '')) return;
+    let blob = blobs?.get(uri) || null;
+    if (!blob && raw?.src) {
+      const p = raw.src.resolve(uri);
+      if (!p || (raw.analysisMode !== ANALYSIS_MODES.FULL && isMessagePath(p))) return;
+      try { blob = await raw.src.blob(p); } catch { blob = null; }
+    }
+    if (!blob || !blob.size || (blob.type && !SAFE_IMAGE_MIME.has(blob.type.toLowerCase()))) return;
+    const safeBlob = await decodeAndScaleBlob(blob);
+    if (!safeBlob || signal?.aborted) return;
+    const u = URL.createObjectURL(safeBlob);
+    urls.push(u);
+    resolved.set(uri, u);
+  }, signal);
+
+  D.profile.avatar = D._avatarUri ? (resolved.get(D._avatarUri) || null) : null;
+  for (const s of D.storyMedia) s.src = resolved.get(s.uri) || null;
   D.storyMedia = D.storyMedia.filter((s) => s.src);
-  for (const p of D.posts) p.images = (await Promise.all(p.uris.map(url))).filter(Boolean);
+  const shownPosts = new Set(D.posts.slice(-4));
+  for (const p of D.posts) {
+    p.images = shownPosts.has(p) ? p.uris.slice(0, 2).map((u) => resolved.get(u)).filter(Boolean) : [];
+  }
   return () => urls.forEach((u) => URL.revokeObjectURL(u));
 }

@@ -310,7 +310,7 @@ export async function recordReel(D, slides, { picks, theme = DEFAULT_THEME_ID, s
 
   const clock = virtualClock();
   const host = stage.querySelector('.slides');
-  let stopPlayer = null, output = null, ctx = null;
+  let stopPlayer = null, output = null, ctx = null, frame = null;
   let encoding = null; // the frame still being handed to the encoder
   try {
     await ensureFontsReady();
@@ -368,7 +368,7 @@ export async function recordReel(D, slides, { picks, theme = DEFAULT_THEME_ID, s
       filter: (n) => !(n.classList?.contains('bars') || n.classList?.contains('top') || n.classList?.contains('grain') || hiddenFromSnapshot(n)),
     });
     const grain = await grainOver(stage, ratio).catch(() => null);
-    const frame = document.createElement('canvas');
+    frame = document.createElement('canvas');
     frame.width = W; frame.height = H;
     const g = frame.getContext('2d');
 
@@ -427,6 +427,8 @@ export async function recordReel(D, slides, { picks, theme = DEFAULT_THEME_ID, s
     if (output && output.state !== 'finalized' && output.state !== 'canceled') await output.cancel().catch(() => {});
     throw err;
   } finally {
+    imgCache.clear();
+    if (frame) { try { frame.width = 0; frame.height = 0; } catch { /* ignore */ } }
     if (ctx) shot.destroyContext(ctx);
     stopPlayer?.();
     rig.remove();

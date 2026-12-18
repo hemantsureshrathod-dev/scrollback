@@ -9,8 +9,9 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import '@fontsource/ibm-plex-mono/latin-600.css';
 import './styles/tokens.css';
 import './style.css';
-import { zipSource, fileSource, readDroppedEntries, makeSource } from './ingest/source.js';
-import { ANALYSIS_MODES, resolveAnalysisMode, load, years as yearsOf, defaultYear, summarize, attachMedia } from './ingest/extract.js';
+import { readDroppedEntries, makeSource } from './ingest/source.js';
+import { ANALYSIS_MODES, resolveAnalysisMode, attachMedia } from './ingest/extract.js';
+import { createIngestClient } from './ingest/pipeline.js';
 import { derive, repersonalise, storyFor, fmt, esc } from './slides.js';
 import { play } from './player.js';
 import { demoYear } from './demo.js';
@@ -27,12 +28,12 @@ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const q = new URLSearchParams(location.search);
 
-let raw = null;          // the parsed export, kept so switching year/theme/lang doesn't re-read it
 let D = null;            // the year being shown
 let revokeMedia = null;
 let stop = null;
 let readyYears = [];
 let lastInput = null;    // retained in memory only for clean reprocessing if switching Content Only <-> Full Experience
+const ingester = createIngestClient();
 let prefs = {
   mode: resolveAnalysisMode(q.get('mode') || ANALYSIS_MODES.CONTENT_ONLY),
   theme: resolveTheme(q.get('theme') || DEFAULT_THEME_ID).id,
@@ -128,13 +129,17 @@ addEventListener('drop', async (e) => {
 });
 
 // ---------- reading ----------
-function progressUI() {
-  const steps = tDict(prefs.lang).ui.steps;
+function progressUI(mode) {
+  const UI = tDict(prefs.lang).ui;
+  const steps = mode === ANALYSIS_MODES.CONTENT_ONLY ? UI.stepsContent : UI.steps;
   $('workSteps').innerHTML = steps.map(([k, t]) => `<li data-k="${k}"><i></i><span>${esc(t)}</span><em></em></li>`).join('');
   $('workBar').style.transform = 'scaleX(0)';
+  if ($('workNote')) $('workNote').textContent = mode === ANALYSIS_MODES.CONTENT_ONLY ? UI.workNoteContent : UI.workNoteFull;
+  if ($('cancelWork')) $('cancelWork').textContent = UI.workCancel;
   const order = steps.map((s) => s[0]);
   return (step, note, frac = 0) => {
     const at = order.indexOf(step);
+    if (at < 0) return;
     $('workSteps').querySelectorAll('li').forEach((li, k) => { li.className = k < at ? 'done' : k === at ? 'now' : ''; });
     if (note != null) $('workSteps').children[at].querySelector('em').textContent = note;
     $('workH').textContent = steps[at][1];
@@ -143,57 +148,58 @@ function progressUI() {
   };
 }
 
+$('cancelWork')?.addEventListener('click', async () => {
+  await cleanup(true);
+  show('landing');
+});
+
 async function open({ files, items, source, analysisMode } = {}) {
   const mode = resolveAnalysisMode(analysisMode ?? prefs.mode);
   prefs.mode = mode;
   document.querySelectorAll('input[name="analysisMode"]').forEach((r) => { r.checked = r.value === mode; });
-  cleanup(false);
+  await cleanup(false);
   lastInput = { files, items, source };
   prefs.sequence = null;
   prefs.poster = null;
   $('err').hidden = true;
   show('work');
-  const step = progressUI();
+  const step = progressUI(mode);
   const zips = (files || []).filter((f) => /\.zip$/i.test(f.name) || /zip/.test(f.type));
   if (!(import.meta.env.DEV && source)) track('export_submitted', { source_type: zips.length ? 'zip' : 'folder' });
   try {
-    step('open');
-    let src;
-    if (source) src = source;
-    else if (zips.length) {
-      try { src = await zipSource(zips); } catch (e) { console.error(e); return fail('zip'); }
-    } else {
-      src = fileSource(items || files.map((file) => ({ path: file.name, file })));
-    }
-    step('files');
-    raw = await load(src, ({ step: s, done, total }) => {
-      if (s === 'files') step('files', '', done / total);
-      if (s === 'messages') step('messages', total ? `${fmt(done)} of ${fmt(total)}` : '', done / Math.max(1, total));
-    }, { analysisMode: mode });
-    if (mode === ANALYSIS_MODES.CONTENT_ONLY) {
-      step('messages', prefs.lang === 'hi' ? 'Skipped (Content Only)' : 'Skipped (Content Only)', 1);
-    }
-    step('count');
-    await new Promise((r) => setTimeout(r, 30));
-    const ys = yearsOf(raw, tz).filter((y) => y.n >= 20);
-    if (!ys.length) {
-      return fail(mode === ANALYSIS_MODES.CONTENT_ONLY && raw.skippedMessages > 0 ? 'messagesOnly' : 'thin');
-    }
-    await pickYear(defaultYear(raw, tz));
+    const res = await ingester.ingest({
+      files, items, source, analysisMode: mode, tz,
+      onProgress: (p) => {
+        if (p.step === 'open') step('open', '', p.frac || 0);
+        else if (p.step === 'files') step('files', '', p.total ? p.done / p.total : (p.frac || 0));
+        else if (p.step === 'messages') {
+          if (mode === ANALYSIS_MODES.CONTENT_ONLY) step('messages', '0 read', 1);
+          else step('messages', p.total ? `${fmt(p.done)} of ${fmt(p.total)}` : '', p.done / Math.max(1, p.total || 1));
+        } else if (p.step === 'count') step('count', '', p.frac || 0.5);
+        else if (p.step === 'photos') step('photos', '', p.frac || 0.5);
+      },
+    });
+    if (res.empty) return fail(res.code || 'thin');
+    revokeMedia?.();
+    revokeMedia = await attachMedia(null, res.data, { blobs: res.media });
+    D = derive(res.data, { lang: prefs.lang, poster: prefs.poster });
     step('photos', '', 1);
-    ready(ys.map((y) => y.year));
+    ready(res.years);
     track('report_ready');
   } catch (e) {
+    if (e?.name === 'AbortError') return;
     console.error(e);
-    fail(e.code || 'crash');
+    const code = e instanceof RangeError || /memory|out of memory/i.test(String(e?.message)) ? 'memory' : (e?.code || 'crash');
+    fail(code);
   }
 }
 
 async function pickYear(year) {
   revokeMedia?.();
-  const data = summarize(raw, { year, tz, analysisMode: prefs.mode });
-  revokeMedia = await attachMedia(raw, data);
-  D = derive(data, { lang: prefs.lang, poster: prefs.poster });
+  revokeMedia = null;
+  const res = await ingester.summarizeYear({ year, tz, analysisMode: prefs.mode });
+  revokeMedia = await attachMedia(null, res.data, { blobs: res.media });
+  D = derive(res.data, { lang: prefs.lang, poster: prefs.poster });
 }
 
 // ---------- Personalisation Studio (#ready) ----------
@@ -508,12 +514,14 @@ async function startDemo(startAt) {
   if (startAt) startStory(startAt);
   else ready([]);
 }
-function cleanup(clearInput = true) {
+async function cleanup(clearInput = true) {
   stop?.(); stop = null;
   revokeMedia?.(); revokeMedia = null;
-  raw?.src?.close?.().catch?.(() => {});
-  raw = null; D = null;
-  if (clearInput) lastInput = null;
+  D = null;
+  if (clearInput) {
+    lastInput = null;
+    await ingester.cancel();
+  }
 }
 
 // ---------- credits ----------
