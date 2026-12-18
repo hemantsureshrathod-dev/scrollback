@@ -42,7 +42,7 @@ Vercel uses [vercel.json](file:///c:/Users/Hemant%20Rathod/Desktop/Scrollback/ve
 - **Strict-Transport-Security:** `max-age=63072000; includeSubDomains; preload`
 - **X-Content-Type-Options:** `nosniff`
 - **Referrer-Policy:** `strict-origin-when-cross-origin`
-- **Permissions-Policy:** `camera=(), microphone=(), geolocation=(), interest-cohort=()` (leaves `web-share` enabled).
+- **Permissions-Policy:** `camera=(), microphone=(), geolocation=()` (leaves `web-share` enabled).
 
 ## 4. Vercel Account Checks & Privacy Notes
 - Keep **Vercel Web Analytics** and **Vercel Speed Insights** **disabled**.
