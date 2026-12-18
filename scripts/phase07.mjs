@@ -43,12 +43,14 @@ test('1. LANDING_COPY has 100% EN/HI key and array parity', () => {
   walkShape(LANDING_COPY.en, LANDING_COPY.hi);
   assert.equal(LANDING_COPY.en.discover.tiles.length, 7);
   assert.equal(LANDING_COPY.en.privacyBand.items.length, 6);
+  assert.equal(LANDING_COPY.en.how.simpleSteps.length, 3);
   assert.equal(LANDING_COPY.en.how.steps.length, 6);
   assert.equal(LANDING_COPY.en.guide.blocks.length, 5);
   assert.equal(LANDING_COPY.en.editions.items.length, 3);
   assert.equal(LANDING_COPY.en.shareShowcase.cards.length, 4);
   assert.equal(LANDING_COPY.en.faq.items.length, 14);
   assert.equal(LANDING_COPY.en.privacyDlg.sections.length, 7);
+  assert.equal(LANDING_COPY.en.hero.h1c, 'WRAPPED.');
 });
 
 test('2. Every data-i18n and data-i18n-html key in index.html resolves in EN & HI', () => {
@@ -65,7 +67,7 @@ test('3. Required sections, accessibility landmarks, privacy dialog & export gui
   for (const id of [
     'ltop', 'navToggle', 'mobileMenu', 'langNav', 'heroH', 'fan',
     'inside', 'discoverGrid', 'private', 'privGrid', 'openPrivacy', 'privacyDlg', 'privacyBody',
-    'modes', 'modeCardContent', 'modeCardFull', 'start', 'sixSteps', 'drop-zone',
+    'modes', 'modeCardContent', 'modeCardFull', 'start', 'threeSteps', 'howDetails', 'sixSteps', 'drop-zone',
     'activeModeBanner', 'modePicker', 'drop', 'pick', 'pickDir', 'err',
     'export-guide', 'guideDetails', 'guideGrid', 'remind',
     'editions', 'editionsGrid', 'share-preview', 'shareCardsGrid',

@@ -152,6 +152,15 @@ function applyLandingLang() {
   if ($('modeContentList')) $('modeContentList').innerHTML = L.modes.contentList.map((li) => `<li>${esc(li)}</li>`).join('');
   if ($('modeFullList')) $('modeFullList').innerHTML = L.modes.fullList.map((li) => `<li>${esc(li)}</li>`).join('');
 
+  if ($('threeSteps')) {
+    $('threeSteps').innerHTML = L.how.simpleSteps.map((s) => `
+      <li class="three-step">
+        <span class="six-num">${esc(s.n)}</span>
+        <h3>${esc(s.title)}</h3>
+        <p>${esc(s.desc)}</p>
+      </li>`).join('');
+  }
+
   if ($('sixSteps')) {
     $('sixSteps').innerHTML = L.how.steps.map((s) => `
       <li class="six-step">
@@ -746,9 +755,9 @@ function heroPhone() {
   };
   place();
   new ResizeObserver(place).observe(screen);
-  const Dm = derive(demoYear());
+  const Dm = derive(demoYear('content-only'));
   const all = storyFor(Dm);
-  const list = ['textage', 'clock', 'type'].map((id) => all.find((s) => s.id === id)).filter(Boolean);
+  const list = ['year', 'clock', 'type', 'letter'].map((id) => all.find((s) => s.id === id)).filter(Boolean);
   const stopHero = play(Dm, list, {
     mini: true,
     els: { stage: mini, slides: mini.querySelector('.slides'), bars: mini.querySelector('.bars'), chap: mini.querySelector('.chap') },
