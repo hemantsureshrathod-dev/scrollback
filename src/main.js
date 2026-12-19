@@ -65,6 +65,9 @@ function syncModeUI() {
   if ($('activeModeBanner')) {
     $('activeModeBanner').classList.toggle('is-full', isFull);
   }
+  if ($('modeChatsNote')) {
+    $('modeChatsNote').hidden = !isFull;
+  }
   const cCard = $('modeCardContent');
   const fCard = $('modeCardFull');
   cCard?.classList.toggle('is-active', !isFull);
@@ -297,6 +300,10 @@ $('dir').onchange = () => {
   if (items.length) open({ items });
 };
 $('pickHero').onclick = () => $('file').click();
+$('showHowBtn')?.addEventListener('click', () => {
+  if ($('guideDetails')) $('guideDetails').open = true;
+  $('export-guide')?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+});
 $('demo').onclick = () => { track('demo_started', { from: 'hero' }); startDemo(); };
 document.querySelectorAll('[data-demo]').forEach((b) => (b.onclick = () => { track('demo_started', { from: 'nav' }); startDemo(); }));
 new IntersectionObserver(([e]) => $('ltop')?.classList.toggle('past', !e.isIntersecting && e.boundingClientRect.top < 0))

@@ -79,7 +79,7 @@
               <button class="sb-btn lg ghost" id="demo" type="button" data-i18n="hero.ctaSecondary">Watch a demo</button>
             </div>
             <p class="hero-trust" data-i18n="hero.reassurance">No sign-in · Local processing · Chats optional</p>
-            <p class="hero-sub-action"><span data-i18n="hero.subActionPre">Already have your ZIP?</span> <button class="sb-link" id="pickHero" type="button" data-i18n="hero.subActionBtn">Select it here</button></p>
+            <p class="hero-sub-action"><span data-i18n="hero.subActionPre">Already have your file?</span> <button class="sb-link" id="pickHero" type="button" data-i18n="hero.subActionBtn">Choose my file</button></p>
           </div>
 
           <aside class="hero-stage" aria-label="Demo story previews">
@@ -145,48 +145,15 @@
         </div>
       </section>
 
-      <!-- SECTION D: CHOOSE YOUR EXPERIENCE -->
-      <section class="modes-band" id="modes" aria-labelledby="modesH">
-        <div class="sec-wrap">
-          <div class="sec-head-grid">
-            <div>
-              <p class="sec-kicker" data-i18n="modes.kicker">Choose Your Experience</p>
-              <h2 class="sec-h2" id="modesH" data-i18n-html="modes.h2">Two ways to <em>open your archive.</em></h2>
-            </div>
-            <p class="sec-lede" data-i18n="modes.lede">Pick what ScrollBack is allowed to read before selecting your file. Available story cards depend on what your export actually contains.</p>
-          </div>
-          <div class="modes-split">
-            <article class="mode-card" id="modeCardContent" data-mode-card="content-only">
-              <div class="mode-card-top">
-                <span class="mode-pill default" data-i18n="modes.contentBadge">Default · Recommended</span>
-              </div>
-              <h3 data-i18n="modes.contentTitle">Content Only</h3>
-              <p class="mode-card-copy" data-i18n="modes.contentCopy">Your Instagram year, without opening your private conversations.</p>
-              <ul class="mode-card-list" id="modeContentList"></ul>
-              <button type="button" class="sb-btn md primary mode-choose" data-set-mode="content-only" data-i18n="modes.contentBtn">Use Content Only</button>
-            </article>
-            <article class="mode-card" id="modeCardFull" data-mode-card="full">
-              <div class="mode-card-top">
-                <span class="mode-pill opt" data-i18n="modes.fullBadge">Optional · Explicit choice</span>
-              </div>
-              <h3 data-i18n="modes.fullTitle">Full Experience</h3>
-              <p class="mode-card-copy" data-i18n="modes.fullCopy">Explore more of your Instagram year, including optional conversations and messaging insights.</p>
-              <ul class="mode-card-list" id="modeFullList"></ul>
-              <button type="button" class="sb-btn md ghost mode-choose" data-set-mode="full" data-i18n="modes.fullBtn">Choose Full Experience</button>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- SECTION E + REDESIGNED FILE SELECTION -->
+      <!-- SECTION D + E: HOW IT WORKS & TWO-ACTION DECK -->
       <section class="workflow" id="start" aria-labelledby="howH">
         <div class="sec-wrap">
           <div class="sec-head-grid">
             <div>
               <p class="sec-kicker" data-i18n="how.kicker">How ScrollBack Works</p>
-              <h2 class="sec-h2" id="howH" data-i18n-html="how.h2">Six clear steps from <em>export to story.</em></h2>
+              <h2 class="sec-h2" id="howH" data-i18n-html="how.h2">Three simple steps to <em>your Wrapped.</em></h2>
             </div>
-            <p class="sec-lede" data-i18n="how.lede">Instagram prepares your export archive directly for you. Preparation times vary depending on your account size—Instagram notifies you by email when it is ready.</p>
+            <p class="sec-lede" data-i18n="how.lede">Instagram prepares your file directly for you and notifies you when it is ready.</p>
           </div>
 
           <ol class="three-steps" id="threeSteps"></ol>
@@ -196,54 +163,83 @@
             <ol class="six-steps" id="sixSteps"></ol>
           </details>
 
-          <!-- REDESIGNED FILE SELECTION EXPERIENCE -->
-          <div class="upload-deck" id="drop-zone">
-            <div class="upload-copy">
-              <p class="sec-kicker" data-i18n="upload.kicker">Open Your Archive</p>
-              <h3 class="upload-h" data-i18n="upload.h2">Select your Instagram export.</h3>
-              <p class="upload-p" data-i18n="upload.copy">No Instagram password needed. Select your JSON export ZIP, multi-part ZIP files, or unzipped folder to process on this device.</p>
-
-              <div class="active-mode-banner" id="activeModeBanner">
-                <span class="amb-lbl" data-i18n="upload.modePrefix">Active mode:</span>
-                <strong class="amb-val" id="activeModeVal">Content Only · Private messages skipped</strong>
+          <!-- COMPACT TWO-ACTION DECK -->
+          <div class="upload-deck two-action-deck" id="drop-zone">
+            <div class="deck-mode-bar">
+              <div class="deck-mode-head">
+                <p class="sec-kicker" data-i18n="upload.kicker">Get My Wrapped</p>
+                <div class="active-mode-banner" id="activeModeBanner">
+                  <span class="amb-lbl" data-i18n="upload.modePrefix">Experience:</span>
+                  <strong class="amb-val" id="activeModeVal">Activity Only — Recommended</strong>
+                </div>
               </div>
-
-              <div class="mode-picker" id="modePicker" role="radiogroup" aria-label="Analysis permission mode">
+              <div class="mode-picker" id="modePicker" role="radiogroup" aria-label="Experience mode">
                 <label class="mode-opt">
                   <input type="radio" name="analysisMode" value="content-only" checked />
                   <div>
-                    <div class="mode-top"><strong id="mContTitle">Content Only</strong><span id="mContBadge">Recommended · Default</span></div>
-                    <p id="mContDesc">Discover your Instagram year without opening your private conversations.</p>
+                    <div class="mode-top"><strong id="mContTitle">Activity Only — Recommended</strong></div>
+                    <p id="mContDesc">Explore your Instagram activity without including private messages.</p>
                   </div>
                 </label>
                 <label class="mode-opt">
                   <input type="radio" name="analysisMode" value="full" />
                   <div>
-                    <div class="mode-top"><strong id="mFullTitle">Full Experience</strong><span id="mFullBadge">Optional · Explicit choice</span></div>
-                    <p id="mFullDesc">Explore your complete Instagram year, including your conversations and messaging habits.</p>
+                    <div class="mode-top"><strong id="mFullTitle">Include Private Chats</strong></div>
+                    <p id="mFullDesc">Include additional insights based on your Instagram conversations.</p>
                   </div>
                 </label>
               </div>
-              <p class="upload-tip" data-i18n="upload.largeNote">Tip for 500 MB+ archives: choose Media quality → Low when exporting, or open on a desktop browser if mobile memory runs tight.</p>
+              <p class="mode-req-note" id="modeChatsNote" hidden data-i18n-html="upload.chatsReqNote">To include private-chat insights, make sure <b>Messages</b> is selected when requesting your Instagram file.</p>
             </div>
 
-            <div class="upload-box">
-              <div class="drop" id="drop" tabindex="0" role="region" aria-label="Instagram export file selector">
-                <div class="drop-in">
-                  <div class="drop-badge" aria-hidden="true" data-i18n="upload.dropBadge">PROCESS ON THIS DEVICE</div>
-                  <div class="drop-text">
-                    <b id="dropTitle">Select your Instagram data</b>
-                    <span id="dropHint">Drop your JSON export .zip (or split .zip parts) here to process on your device.</span>
-                  </div>
-                  <div class="drop-actions">
-                    <button class="sb-btn lg primary" id="pick" type="button">Select ZIP file</button>
-                    <button class="sb-btn sm ghost" id="pickDir" type="button">or choose unzipped folder</button>
-                    <button class="sb-link" type="button" data-demo data-i18n="upload.tryDemoBtn">Or explore demo first</button>
-                  </div>
+            <div class="two-action-grid">
+              <!-- ACTION 1: DOWNLOAD YOUR INSTAGRAM DATA -->
+              <div class="action-card action-download">
+                <p class="action-kicker" data-i18n="upload.dlKicker">1. Get your Instagram file</p>
+                <h3 class="upload-h" data-i18n="upload.dlTitle">Download your Instagram data</h3>
+                <p class="upload-p" data-i18n="upload.dlSub">Don't have your Instagram file yet?</p>
+
+                <div class="essential-settings" aria-label="Required Instagram export settings">
+                  <p class="ess-head" data-i18n="upload.essHead">Choose these settings on Instagram:</p>
+                  <ul class="ess-list">
+                    <li class="ess-json"><span data-i18n="upload.essFormatLbl">Format:</span> <strong data-i18n="upload.essFormatVal">JSON (required, not HTML)</strong></li>
+                    <li><span data-i18n="upload.essQualLbl">Media quality:</span> <strong data-i18n="upload.essQualVal">Low</strong></li>
+                    <li><span data-i18n="upload.essDateLbl">Date range:</span> <strong data-i18n="upload.essDateVal">The desired recap period</strong></li>
+                  </ul>
                 </div>
-                <p class="drop-err" id="err" role="alert" hidden></p>
+
+                <div class="action-dl-cta">
+                  <a class="sb-btn lg primary" id="openIgBtn" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer" data-i18n="upload.openIg">Open Instagram ↗</a>
+                  <button class="sb-link" type="button" id="showHowBtn" data-i18n="upload.showHow">Show me how</button>
+                </div>
+                <p class="upload-tip" data-i18n="upload.dlNote">Instagram will notify you when your file is ready to download. No Instagram password is ever entered on ScrollBack.</p>
               </div>
-              <p class="wf-note" id="privBrief" data-i18n="upload.brief">No Instagram password needed · Private messages stay skipped unless you choose Full Experience · Safe to Share hides identifiers by default.</p>
+
+              <!-- ACTION 2: UPLOAD YOUR DOWNLOADED FILE -->
+              <div class="action-card action-upload">
+                <p class="action-kicker" data-i18n="upload.upKicker">2. Already have your file?</p>
+                <h3 class="upload-h" data-i18n="upload.upTitle">Upload your downloaded file</h3>
+                <p class="upload-p" data-i18n="upload.upSub">Already received your file from Instagram?</p>
+
+                <div class="upload-box">
+                  <div class="drop" id="drop" tabindex="0" role="region" aria-label="Instagram file selector">
+                    <div class="drop-in">
+                      <div class="drop-badge" aria-hidden="true" data-i18n="upload.dropBadge">RUNS ON YOUR DEVICE</div>
+                      <div class="drop-text">
+                        <b id="dropTitle">Select your Instagram file</b>
+                        <span id="dropHint">Choose your .zip file (or multiple .zip parts). You don’t need to unzip it first.</span>
+                      </div>
+                      <div class="drop-actions">
+                        <button class="sb-btn lg primary" id="pick" type="button">Choose my file</button>
+                        <button class="sb-btn sm ghost" id="pickDir" type="button">Choose a folder instead</button>
+                        <button class="sb-link" type="button" data-demo data-i18n="upload.tryDemoBtn">Or watch a demo first</button>
+                      </div>
+                    </div>
+                    <p class="drop-err" id="err" role="alert" hidden></p>
+                  </div>
+                  <p class="wf-note" id="privBrief" data-i18n="upload.brief">Your data never leaves your device · Private chats stay skipped unless you choose Include Private Chats · Safe to Share hides identifiers by default.</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -255,15 +251,15 @@
           <div class="sec-head-grid">
             <div>
               <p class="sec-kicker" data-i18n="guide.kicker">Instagram Export Guide</p>
-              <h2 class="sec-h2" id="guideH" data-i18n-html="guide.h2">Need help getting your <em>JSON archive?</em></h2>
+              <h2 class="sec-h2" id="guideH" data-i18n-html="guide.h2">Need help getting your <em>Instagram file?</em></h2>
             </div>
             <p class="sec-lede" data-i18n="guide.lede">Menu names in Instagram can vary by app version and region. If a screen looks different, check Instagram’s official Accounts Centre export page.</p>
           </div>
-          <details class="guide-exp" id="guideDetails" open>
-            <summary class="guide-sum"><span data-i18n="guide.summaryToggle">Open step-by-step Instagram Export Guide</span><i aria-hidden="true">+</i></summary>
+          <details class="guide-exp" id="guideDetails">
+            <summary class="guide-sum"><span data-i18n="guide.summaryToggle">Show me how to download it</span><i aria-hidden="true">+</i></summary>
             <div class="guide-grid" id="guideGrid"></div>
             <div class="guide-links">
-              <a class="sb-btn md primary" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer" data-i18n="guide.officialLink">Open Instagram Accounts Centre export ↗</a>
+              <a class="sb-btn md primary" href="https://accountscenter.instagram.com/info_and_permissions/dyi/" target="_blank" rel="noopener noreferrer" data-i18n="guide.officialLink">Open Instagram ↗</a>
               <a class="sb-link" href="https://help.instagram.com/181231772500920" target="_blank" rel="noopener noreferrer" data-i18n="guide.helpLink">Instagram Help Centre: Downloading your info ↗</a>
               <button class="sb-btn sm ghost" type="button" id="remind" data-i18n="guide.remindBtn">Remind me tomorrow (.ics)</button>
             </div>

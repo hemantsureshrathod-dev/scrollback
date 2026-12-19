@@ -67,8 +67,8 @@ test('3. Required sections, accessibility landmarks, privacy dialog & export gui
   for (const id of [
     'ltop', 'navToggle', 'mobileMenu', 'langNav', 'heroH', 'fan',
     'inside', 'discoverGrid', 'private', 'privGrid', 'openPrivacy', 'privacyDlg', 'privacyBody',
-    'modes', 'modeCardContent', 'modeCardFull', 'start', 'threeSteps', 'howDetails', 'sixSteps', 'drop-zone',
-    'activeModeBanner', 'modePicker', 'drop', 'pick', 'pickDir', 'err',
+    'start', 'threeSteps', 'howDetails', 'sixSteps', 'drop-zone',
+    'activeModeBanner', 'modePicker', 'modeChatsNote', 'openIgBtn', 'showHowBtn', 'drop', 'pick', 'pickDir', 'err',
     'export-guide', 'guideDetails', 'guideGrid', 'remind',
     'editions', 'editionsGrid', 'share-preview', 'shareCardsGrid',
     'faq', 'faqList', 'footerPrivacyBtn', 'openLicenses', 'licensesDlg',
